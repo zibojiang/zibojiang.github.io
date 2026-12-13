@@ -11,6 +11,7 @@ css:
     - "/assets/css/home-profile.css"
     - "/assets/css/projects.css"
 cover-img:
+    - "assets/img/Golden Gate Bridge.jpg": "San Francisco, California (2026-12)"
     - "assets/img/Jinan-Perl Spring.JPG": "Jinan, China (2026-02)"
     - "assets/img/Matrouh.jpeg": "Matrouh, Egypt (2026-02)" 
     - "assets/img/Siwa Oasis.JPG": "Siwa Oasis, Egypt (2026-02)" 
