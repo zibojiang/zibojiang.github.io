@@ -9,6 +9,7 @@ share-img: "/assets/img/aboutme.JPG"
 comments: true
 css:
     - "/assets/css/home-profile.css"
+    - "/assets/css/projects.css"
 cover-img:
     - "assets/img/Jinan-Perl Spring.JPG": "Jinan, China (2026-02)"
     - "assets/img/Matrouh.jpeg": "Matrouh, Egypt (2026-02)" 
@@ -36,12 +37,9 @@ cover-img:
 
 </section>
 
-<section class="home-section" id="projects" markdown="1">
-
-## Projects
-
-{% include home/projects.md %}
-
+<section class="home-section" id="projects" aria-labelledby="projects-heading">
+  <h2 id="projects-heading">Projects</h2>
+  {% include home/projects.md heading="h3" %}
 </section>
 
 <section class="home-section" id="honors" markdown="1">
