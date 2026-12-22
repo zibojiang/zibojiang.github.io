@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>8×8 Systolic Array Animation | Zibo Jiang</title>
-<meta name="description" content="A cycle-by-cycle animation of one VGG16 convolution (8×4×4 input, 3×3 kernels) on an 8×8 systolic array, in weight stationary and output stationary dataflow.">
+<title>Systolic Array Animation | Zibo Jiang</title>
+<meta name="description" content="A cycle-by-cycle animation of one VGG16 convolution (8×4×4 input, 3×3 kernels) on an 8×8 or a tiled 4×4 systolic array, in weight stationary and output stationary dataflow.">
 <meta name="author" content="Zibo Jiang">
 <meta property="og:type" content="website">
-<meta property="og:title" content="8×8 Systolic Array Animation">
-<meta property="og:description" content="One VGG16 convolution on an 8×8 systolic array, cycle by cycle, in weight stationary and output stationary dataflow.">
+<meta property="og:title" content="Systolic Array Animation">
+<meta property="og:description" content="One VGG16 convolution on an 8×8 or a tiled 4×4 systolic array, cycle by cycle, in weight stationary and output stationary dataflow.">
 <meta property="og:url" content="https://zibojiang.github.io/projects/systolic-array/">
 <link rel="canonical" href="https://zibojiang.github.io/projects/systolic-array/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231c1e22' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23dedbff' d='M2 2h3v3H2zM6.5 6.5h3v3h-3zM11 11h3v3h-3z'/%3E%3Cpath fill='%23ffc56e' d='M2 6.5h3v3H2zM2 11h3v3H2zM6.5 11h3v3h-3z'/%3E%3Cpath fill='%23cfe2ff' d='M6.5 2h3v3h-3zM11 2h3v3h-3zM11 6.5h3v3h-3z'/%3E%3C/svg%3E">
@@ -36,8 +36,8 @@ body { margin: 0; background: var(--board); color: var(--ink); font: 400 15px/1.
 /* ---- sidebar ---- */
 .side {
   position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 7px;
-  padding: 8px 14px 8px max(14px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 14px 6px max(14px, env(safe-area-inset-left, 0px));
   background: var(--side); border-right: 1px solid var(--rule); scrollbar-width: thin;
 }
 .side > * { flex: none; }       /* the column scrolls when it is too tall, its items never shrink below their text */
@@ -46,13 +46,14 @@ body { margin: 0; background: var(--board); color: var(--ink); font: 400 15px/1.
 .side h2 { margin: 4px 0 -3px; font-size: 14px; font-weight: 600; }
 .side h2 span { font-weight: 400; color: var(--muted); }
 .back { font-size: 14px; align-self: flex-start; }
-.bar { display: flex; flex-direction: column; gap: 7px; }
+.credit { margin: -4px 0 2px; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.bar { display: flex; flex-direction: column; gap: 6px; }
 .tabs, .ctl { display: grid; gap: 6px; }
 .tabs { grid-template-columns: 1fr 1fr; }
 .ctl { grid-template-columns: 1fr 1fr 1fr; }
 button {
   font: 500 14px/1.3 var(--text); color: var(--ink); background: #fff;
-  border: 1.5px solid var(--ink); border-radius: 6px; padding: 5px 4px; cursor: pointer;
+  border: 1.5px solid var(--ink); border-radius: 6px; padding: 4px; cursor: pointer;
 }
 button:hover { background: #f6f7f9; }
 button[aria-pressed="true"] { background: var(--ink); color: #fff; }
@@ -75,7 +76,7 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
 .group > p { margin: 0; padding: 1px 7px; border-left: 3px solid var(--ink); font-size: 14px; }
 .group.on > p { background: var(--mark); }
 .blk { cursor: pointer; opacity: .45; }
-.blk div { padding: 1px 6px; text-align: center; font-size: 13.5px; line-height: 1.2; border: 1px solid var(--ink); border-bottom-width: 0; }
+.blk div { padding: 1px 6px; text-align: center; font-size: 13.5px; line-height: 1.15; border: 1px solid var(--ink); border-bottom-width: 0; }
 .blk div:first-child { border-radius: 5px 5px 0 0; }
 .blk div:last-of-type { border-bottom-width: 1px; border-radius: 0 0 5px 5px; }
 .blk div:first-child:last-of-type { border-radius: 5px; }
@@ -108,6 +109,10 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
 .sfu rect { stroke: #8b93a0; stroke-width: 1.3; }
 .sfu.work rect { stroke: var(--ink); stroke-width: 2.6; }
 #board .sfu text { font-size: 13.5px; }
+#board.n4 .pe text { font-size: 19.5px; }
+#board.n4 .pe .b { font-size: 18px; }
+#board.n4 .sfu text { font-size: 17px; }
+#board.n4 .m { font-size: 16px; }
 #board .sfu.drop text { fill: var(--muted); }
 [data-line] { cursor: pointer; }
 [data-line] rect { fill: transparent; }
@@ -121,8 +126,11 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
   .side { display: contents; }
   .side h2, #proc, .note { order: 2; }
   .bar, .ctl { background: var(--side); }
-  .bar { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 280px 300px minmax(0, 1fr); align-items: center; gap: 7px 16px; margin-inline: calc(-1 * var(--edge)); padding: 7px var(--edge); }
-  .bar input { grid-column: 1 / -1; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; flex-flow: row wrap; align-items: center; gap: 7px 14px; margin-inline: calc(-1 * var(--edge)); padding: 7px var(--edge); }
+  .bar .tabs, .bar .ctl { flex: 0 1 272px; }
+  .bar .tabs + .tabs { flex-basis: 196px; }
+  .bar .where { flex: 1 1 190px; }
+  .bar input { flex: 1 0 100%; }
   .status { min-height: 5.9em; }
   .main { order: 1; margin-inline: calc(-1 * var(--edge)); padding: 6px 10px; background: var(--board); border-block: 1px solid var(--rule); }
   #board { min-width: 960px; height: auto; min-height: 0; max-height: max(700px, calc(100vh - 92px)); }
@@ -132,6 +140,7 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
 }
 @media (max-width: 699px) {
   .bar { display: contents; }
+  .bar .tabs, .bar .tabs + .tabs, .bar .ctl, .bar .where, .bar input { flex: none; }
   .ctl { position: sticky; top: 0; z-index: 1; margin-inline: calc(-1 * var(--edge)); padding: 6px var(--edge); }
   .status { min-height: 8.8em; }
   #board { min-width: 1000px; max-height: none; }
@@ -144,11 +153,16 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
 <div class="app">
   <aside class="side">
     <a class="back" href="../../#projects">Back to projects</a>
-    <h1>VGG16 features.27 on 8×8 PEs</h1>
+    <h1>VGG16 conv on a systolic array</h1>
+    <p class="credit">Adapted from <a href="https://echo-jiahui-cheng.github.io/ece284-systolic-array/">Jiahui Cheng’s animation</a></p>
     <div class="bar">
     <div class="tabs" role="group" aria-label="Dataflow">
-      <button id="tabWS" aria-pressed="true">Weight stationary</button>
-      <button id="tabOS" aria-pressed="false">Output stationary</button>
+      <button id="ws" aria-pressed="true">Weight stationary</button>
+      <button id="os" aria-pressed="false">Output stationary</button>
+    </div>
+    <div class="tabs" role="group" aria-label="Array size">
+      <button id="n8" aria-pressed="true">8×8, as built</button>
+      <button id="n4" aria-pressed="false">4×4, tiled</button>
     </div>
     <div class="ctl">
       <button id="prev" aria-label="Back one cycle"><svg viewBox="0 0 9 10" aria-hidden="true"><path d="M9 0v10L0 5z"/></svg>1 cycle</button>
@@ -161,11 +175,11 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
     <div class="status" id="status" aria-live="polite"></div>
     <h2>Execution process <span>(click to jump)</span></h2>
     <div id="proc"></div>
-    <p class="note">Cycles cover the array, FIFOs and SFU, not the SRAM reads that fill L0 and IFIFO. Style and index names follow <a href="https://echo-jiahui-cheng.github.io/ece284-systolic-array/">Echo Cheng’s ECE 284 animation</a>.</p>
+    <p class="note">Cycles cover the array, FIFOs and SFU, not the SRAM reads that fill L0 and IFIFO.</p>
     <noscript>This animation needs JavaScript.</noscript>
   </aside>
   <main class="main">
-    <svg id="board" viewBox="0 0 1540 1100" preserveAspectRatio="xMidYMin meet" role="group" aria-label="8×8 systolic array, drawn one cycle at a time">
+    <svg id="board" viewBox="0 0 1540 1100" preserveAspectRatio="xMidYMin meet" role="group" aria-label="Systolic array, drawn one cycle at a time">
       <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#3f4753"/></marker></defs>
     </svg>
   </main>
@@ -173,18 +187,19 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
 
 <script>
 'use strict';
-/* ================= The layer and the array =================
+/* ================= The layer =================
    features.27: 8 input channels, 8 kernels of 8×3×3, 4×4 input padded to 6×6, 4×4 output.
-   The array has 8×8 PEs, so all 8 Cin and all 8 Cout fit at once and no channel tiling is needed. */
-const N = 8;                          // PE rows and columns
+   An 8×8 array holds all 8 Cin and 8 Cout at once. A 4×4 array works through 2 × 2 channel tiles. */
+const CH = 8;                         // input channels, and output channels
 const PAD = 6, NIJ = PAD * PAD;       // padded input, nij = 6y + x
 const KER = 3, KIJ = KER * KER;       // kernel, kij = 3ky + kx
 const OUT = 4, ONIJ = OUT * OUT;      // output, o_nij = 4oy + ox
-const TERMS = KIJ * N;                // products in one output value
+const TERMS = KIJ * CH;               // products in one output value
 
 const range = n => Array.from({ length: n }, (_, i) => i);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const split = (i, w) => [Math.floor(i / w), i % w];
+const span = (a, n) => n > 1 ? `${a}–${a + n - 1}` : `${a}`;
 const isPad = n => { const [y, x] = split(n, PAD); return y < 1 || x < 1 || y > OUT || x > OUT; };
 /* the input pixel that output pixel o needs at tap k */
 const nijFor = (o, k) => { const [oy, ox] = split(o, OUT), [ky, kx] = split(k, KER); return (oy + ky) * PAD + ox + kx; };
@@ -194,20 +209,30 @@ const onijFor = (n, k) => {
   return oy >= 0 && ox >= 0 && oy < OUT && ox < OUT ? oy * OUT + ox : -1;
 };
 
-/* ================= Colors and geometry ================= */
+/* ================= Colors ================= */
 const ROW = ['#fff2a6', '#ffdfa0', '#ffc56e', '#ffa64d', '#ffbfa3', '#f79a80', '#eac7a4', '#dcb27e'];      // Cin
 const COL = ['#cfe2ff', '#c8f1cb', '#ffd6da', '#bfebe4', '#e2eab2', '#f0d2ef', '#cdd9e5', '#bfe4f4'];      // Cout
 const COL_DEEP = ['#5c8fe6', '#46a857', '#e8697a', '#2fa898', '#98a52c', '#b963b6', '#6e86a0', '#3a9fc9']; // the same hues for tiny cells
-const PSUM = '#dedbff', SFU = '#c8b5f3', ZERO = '#cdd1d9', PAPER = '#fff', DARK = '#2f3744', DONE = '#84cf8d', FUTURE = '#e3e6eb', PAST = '#aeb5c0';
+const PSUM = '#dedbff', SFU = '#c8b5f3', ZERO = '#cdd1d9', PAPER = '#fff', DARK = '#2f3744', DONE = '#84cf8d', PAST = '#c0c6d0';
+const SUM = '#624cbe';                                                                                    // partial results on the output map
 /* mix a color into white: share 1 is the color itself, 0 is white */
 const tint = (hex, share) => '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * share).toString(16).padStart(2, '0')).join('');
-const SUM = '#624cbe';                                                                                    // partial results on the output map
 
-const G = { peW: 76, peH: 43, dx: 148, dy: 73, x0: 384, y0: 344, l0: 232, ififo: 285, ofTop: 909, ofBot: 1035, sfuY: 1056, outY: 1086 };
-const cx = c => G.x0 + c * G.dx, cy = r => G.y0 + r * G.dy;
-const gapX = c => cx(c) - G.dx / 2;             // the input side of PE column c
-const gapY = r => cy(r) + G.dy / 2;             // just below PE row r
-const slotY = k => G.ofBot - 10 - k * 15;       // OFIFO entry k, 0 = oldest
+/* ================= Where things sit on the board =================
+   The 4×4 array has room for larger boxes and labels. */
+function geometry(N) {
+  const g = N === 8
+    ? { size: 1, peW: 76, peH: 43, dx: 148, dy: 73, x0: 384, y0: 344, l0: { x: 112, w: 152, h: 32, slots: [232, 170, 152] }, top: { h: 37, slots: [285, 268, 263] }, slot: 15, fifoW: 128, sfuW: 136, line: [-2, 5, 15] }
+    : { size: 1.4, peW: 124, peH: 84, dx: 290, dy: 145, x0: 492, y0: 396, l0: { x: 118, w: 208, h: 44, slots: [279, 191, 166] }, top: { h: 58, slots: [302, 275, 267] }, slot: 27, fifoW: 176, sfuW: 212, line: [-6, 7, 21] };
+  Object.assign(g, { headY: 246, topY: 259, ofTop: 909, ofBot: 1035, sfuY: 1056, outY: 1086 });
+  g.cx = c => g.x0 + c * g.dx;
+  g.cy = r => g.y0 + r * g.dy;
+  g.gapX = c => c ? g.cx(c) - g.dx / 2 : (g.l0.x + g.l0.w + g.cx(0) - g.peW / 2) / 2;                       // the input side of PE column c
+  g.gapY = r => r < 0 ? (g.topY + g.top.h + g.cy(0) - g.peH / 2) / 2                                       // just below PE row r
+    : r === N - 1 ? (g.cy(r) + g.peH / 2 + g.ofTop) / 2 : g.cy(r) + g.dy / 2;
+  g.slotY = k => g.ofBot - 2.5 - g.slot / 2 - k * g.slot;                                                  // OFIFO entry k, 0 = oldest
+  return g;
+}
 
 /* ================= Timelines ================= */
 function timeline(phases) {
@@ -221,10 +246,11 @@ function locate(flow, g) {
 }
 const startOf = (flow, test) => { const p = flow.phases.find(test); return p ? p.start : flow.total - 1; };
 
-/* A FIFO lane feeds the 8 PEs of one row or column. Lane `lag` pops item i in cycle i + lag, so in cycle t
+/* A FIFO lane feeds the N PEs of one row or column. Lane `lag` pops item i in cycle i + lag, so in cycle t
    the item sits at the input of PE number t - lag - i - 1. A negative number means it still waits in the FIFO.
+   Of the waiting items two are drawn, a third marks where the next one fades in from.
    Returns how many items wait behind the two that are drawn. */
-function lane(put, { t, lag, count, id, text, fill, wait, hop, fade }) {
+function lane(put, { N, t, lag, count, id, text, fill, wait, hop, fade }) {
   const head = Math.max(0, t - lag);
   for (let i = Math.max(0, t - lag - 1 - N); i < Math.min(count, head + 3); i++) {
     const at = t - lag - i - 1;
@@ -233,248 +259,280 @@ function lane(put, { t, lag, count, id, text, fill, wait, hop, fade }) {
   }
   return Math.max(0, count - head - 2);
 }
-/* slot 2 is not drawn at rest, it only marks where the next waiting label fades in from */
-const fromWest = r => ({ wait: slot => [G.l0 - [0, 62, 80][slot], cy(r)], hop: at => [gapX(at), cy(r)] });
-const fromNorth = c => ({ wait: slot => [cx(c), G.ififo - [0, 17, 22][slot]], hop: at => [cx(c), gapY(at - 1)] });
-const none = () => range(N).map(() => 0);
+const fromWest = (geo, r) => ({ wait: slot => [geo.l0.slots[slot], geo.cy(r)], hop: at => [geo.gapX(at), geo.cy(r)] });
+const fromNorth = (geo, c) => ({ wait: slot => [geo.cx(c), geo.top.slots[slot]], hop: at => [geo.cx(c), geo.gapY(at - 1)] });
 
 /* ================= Weight stationary ================= */
-const WS = {
-  title: 'Weight stationary dataflow',
-  top: 'psum', heart: 'w', bottom: 'psum + w · x',
-  rowTag: r => [`r${r} · Cin ${r}`, ROW[r]],
-  legend: [
-    ['x[Cin, nij]', 'input, nij = 6·y + x on the padded 6×6 map'],
-    ['w[Cout, Cin, kij]', 'weight, kij = 3·ky + kx in the 3×3 kernel'],
-    ['psum[Cout, nij]', 'sum over the 8 Cin for one kij'],
-    ['o[Cout, o_nij]', 'output, o_nij = 4·oy + ox on the 4×4 map'],
-    'PE(r, c) keeps w[c, r, kij] for a whole pass: r = Cin, c = Cout.',
-    'x flows east and psum flows south, one PE per cycle.',
-    'Row r starts one cycle after row r − 1, so each x meets its psum.',
-    'SFU: o[c, 4(y − ky) + (x − kx)] += psum[c, nij], or drop.'
-  ],
-  lines: [
-    [0, 'for kij = 0:8'],
-    [1, 'load w[Cout, Cin, kij] from L0 into the PEs'],
-    [1, 'for nij = 0:35'],
-    [2, 'psum[Cout, nij] = Σ w[Cout, Cin, kij] · x[Cin, nij]'],
-    [2, 'o[Cout, o_nij] += psum[Cout, nij]'],
-    [0, 'for o_nij = 0:15'],
-    [1, 'output = ReLU(o[Cout, o_nij])']
-  ],
-  proc: [
-    ['For each of the 9 kij', [
-      ['load', [['Weight pop from L0', '#cfe2ff'], ['Weight load to PE', '#cfe2ff']], `${3 * N - 1} cycles, moving as a wavefront`],
-      ['exec', [['Activation pop from L0', '#fff2a6'], ['Execution', '#ffdfa0'], ['Psum push to OFIFO', PSUM], ['Psum pop from OFIFO', PSUM], ['Accumulation in SFU', SFU]], `${NIJ + 2 * N + 1} cycles: ${NIJ} nij, then the array drains`]]],
-    ['After the last pass', [
-      ['relu', [['ReLU in SFU', SFU], ['Output', '#c8f1cb']], `${ONIJ} cycles, one o_nij each`]]]
-  ],
-  ...timeline([
-    ...range(KIJ).flatMap(kij => [{ id: 'load', kij, len: 3 * N - 1 }, { id: 'exec', kij, len: NIJ + 2 * N + 1 }]),
-    { id: 'relu', kij: KIJ, len: ONIJ + 1 }]),
+function weightStationary(N) {
+  const T = CH / N, tiled = T > 1, geo = geometry(N), PASSES = KIJ * T * T;
+  const LOAD = 3 * N - 1, EXEC = NIJ + 2 * N + 1, RELU = T * ONIJ, PSUMS = KIJ * T;
+  const pass = i => ({ i, kij: Math.floor(i / (T * T)), to: Math.floor(i / T) % T, ti: i % T });
+  const passOf = (c, r, k) => k * T * T + Math.floor(c / N) * T + Math.floor(r / N);          // the pass that uses w[c, r, k]
+  const cin = (p, r) => p.ti * N + r, cout = (p, c) => p.to * N + c;
+  const latch = (r, c) => r + 2 * c + 1;                                                       // load cycle in which PE(r, c) takes its weight
+  /* psum vector nij = popped(t) leaves the OFIFO in cycle t of a pass: the last column needs 2N cycles, plus one to write the FIFO */
+  const popped = t => t - 2 * N - 1;
+  const flow = {
+    N, geo, title: 'Weight stationary dataflow', top: 'psum', heart: 'w', bottom: 'psum + w · x',
+    legend: [
+      ['x[Cin, nij]', 'input, nij = 6·y + x on the padded 6×6 map'],
+      ['w[Cout, Cin, kij]', 'weight, kij = 3·ky + kx in the 3×3 kernel'],
+      ['psum[Cout, nij]', tiled ? `sum over ${N} Cin for one kij and one ti` : 'sum over the 8 Cin for one kij'],
+      ['o[Cout, o_nij]', 'output, o_nij = 4·oy + ox on the 4×4 map'],
+      tiled ? `PE(r, c) keeps w[${N}·to + c, ${N}·ti + r, kij] for a whole pass.` : 'PE(r, c) keeps w[c, r, kij] for a whole pass: r = Cin, c = Cout.',
+      tiled ? `8 × 8 channels take ${T} × ${T} tiles, so 9 kij need ${PASSES} passes.` : 'x flows east and psum flows south, one PE per cycle.',
+      'Row r starts one cycle after row r − 1, so each x meets its psum.',
+      'SFU: o[Cout, 4(y − ky) + (x − kx)] += psum[Cout, nij], or drop.'
+    ],
+    lines: [
+      ['kij', 0, 'for kij = 0:8'],
+      ...(tiled ? [['to', 1, `for to = 0:${T - 1}   (Cout tile)`], ['ti', 2, `for ti = 0:${T - 1}   (Cin tile)`]] : []),
+      ['load', tiled ? 3 : 1, 'load w[Cout, Cin, kij] from L0 into the PEs'],
+      ['nij', tiled ? 3 : 1, 'for nij = 0:35'],
+      ['psum', tiled ? 4 : 2, 'psum[Cout, nij] = Σ w[Cout, Cin, kij] · x[Cin, nij]'],
+      ['add', tiled ? 4 : 2, 'o[Cout, o_nij] += psum[Cout, nij]'],
+      ['out', 0, tiled ? `for to = 0:${T - 1}, o_nij = 0:15` : 'for o_nij = 0:15'],
+      ['relu', 1, 'output = ReLU(o[Cout, o_nij])']
+    ],
+    proc: [
+      [tiled ? `For each of the ${PASSES} passes (kij, to, ti)` : 'For each of the 9 kij', [
+        ['load', [['Weight pop from L0', '#cfe2ff'], ['Weight load to PE', '#cfe2ff']], `${LOAD} cycles, moving as a wavefront`],
+        ['exec', [['Activation pop from L0', '#fff2a6'], ['Execution', '#ffdfa0'], ['Psum push to OFIFO', PSUM], ['Psum pop from OFIFO', PSUM], ['Accumulation in SFU', SFU]], `${EXEC} cycles: ${NIJ} nij, then the array drains`]]],
+      ['After the last pass', [
+        ['relu', [['ReLU in SFU', SFU], ['Output', '#c8f1cb']], `${RELU} cycles, one o_nij each`]]]
+    ],
+    ...timeline([
+      ...range(PASSES).flatMap(i => [{ id: 'load', ...pass(i), len: LOAD }, { id: 'exec', ...pass(i), len: EXEC }]),
+      { id: 'relu', ...pass(PASSES), len: RELU + 1 }]),
 
-  /* psum vector nij = popped(t) leaves the OFIFO in cycle t of a pass: column 7 needs 2N cycles, plus one to write the FIFO */
-  popped: t => t - 2 * N - 1,
+    rowTag: (r, p) => [`r${r} · Cin ${cin(p, r)}`, ROW[cin(p, r)]],
+    colTag: (c, p, t) => { const ch = p.id === 'relu' ? Math.floor(Math.min(t, RELU - 1) / ONIJ) * N + c : cout(p, c); return [`c${c} · Cout ${ch}`, COL[ch]]; },
+    sumTag: (r, p) => `Σ Cin ${span(cin(p, 0), r + 1)}`,
 
-  tokens({ id, kij }, t, put) {
-    const l0 = none();
-    if (id === 'load') for (const r of range(N))
-      l0[r] = lane(put, { t, lag: r, count: N, id: `w${kij}:${r}:`, text: j => `w[${j},${r},${kij}]`, fill: j => COL[j], fade: (j, at) => at > j, ...fromWest(r) });
-    if (id === 'exec') {
-      for (const r of range(N))
-        l0[r] = lane(put, { t, lag: r, count: NIJ, id: `x${kij}:${r}:`, text: n => `x[${r},${n}]`, fill: n => isPad(n) ? ZERO : ROW[r], ...fromWest(r) });
-      const first = Math.max(0, this.popped(t));
-      for (const c of range(N)) for (let n = first; n <= Math.min(NIJ - 1, t - c); n++) {
-        const row = t - n - c - 1, slot = n - Math.max(0, this.popped(t) + 1);
-        const [y, scale] = row < 0 ? [cy(0), 1] : row < N ? [gapY(row), 1] : slot < 0 ? [G.sfuY, .84] : [slotY(slot), .84];
-        put(`p${kij}:${c}:${n}`, cx(c), y, `psum[${c},${n}]`, PSUM, 1, scale);
+    tokens(p, t, put) {
+      const l0 = [];
+      if (p.id === 'load') for (const r of range(N))
+        l0[r] = lane(put, { N, t, lag: r, count: N, id: `w${p.i}:${r}:`, text: j => `w[${cout(p, j)},${cin(p, r)},${p.kij}]`, fill: j => COL[cout(p, j)], fade: (j, at) => at > j, ...fromWest(geo, r) });
+      if (p.id === 'exec') {
+        for (const r of range(N))
+          l0[r] = lane(put, { N, t, lag: r, count: NIJ, id: `x${p.i}:${r}:`, text: n => `x[${cin(p, r)},${n}]`, fill: n => isPad(n) ? ZERO : ROW[cin(p, r)], ...fromWest(geo, r) });
+        for (const c of range(N)) for (let n = Math.max(0, popped(t)); n <= Math.min(NIJ - 1, t - c); n++) {
+          const row = t - n - c - 1, slot = n - Math.max(0, popped(t) + 1);
+          const [y, scale] = row < 0 ? [geo.cy(0), 1] : row < N ? [geo.gapY(row), 1] : slot < 0 ? [geo.sfuY, .84] : [geo.slotY(slot), .84];
+          put(`p${p.i}:${c}:${n}`, geo.cx(c), y, `psum[${cout(p, c)},${n}]`, PSUM, 1, scale);
+        }
       }
+      if (p.id === 'relu') for (const c of range(N)) for (const q of [t, t - 1, t - 2]) if (q >= 0 && q < RELU) {
+        const [to, o] = split(q, ONIJ), ch = to * N + c;
+        put(`out${c}:${q}`, geo.cx(c), q === t ? geo.sfuY : q === t - 1 ? geo.outY : geo.outY + 9, `o[${ch},${o}]`, COL[ch], q === t - 2 ? 0 : 1, .84);
+      }
+      return { l0, north: [] };
+    },
+    pe(p, t, r, c) {
+      const w = q => ({ a: `w[${cout(q, c)},${cin(q, r)},${q.kij}]`, ch: cout(q, c) });
+      if (p.id === 'load') return t >= latch(r, c) ? { ...w(p), is: t === latch(r, c) ? 'on' : 'hold' } : p.i ? { ...w(pass(p.i - 1)), is: 'old' } : { a: '', ch: c, is: 'empty' };
+      if (p.id === 'relu') return { ...w(pass(PASSES - 1)), is: 'old' };
+      const n = t - r - c - 1;
+      return n >= 0 && n < NIJ ? { ...w(p), b: `× x[${cin(p, r)},${n}]`, is: 'on' } : { ...w(p), is: 'hold' };
+    },
+    sfu(p, t, c) {
+      if (p.id === 'relu') return t < RELU ? { text: `ReLU o[${Math.floor(t / ONIJ) * N + c},${t % ONIJ}]`, is: 'work' } : { text: '', is: 'idle' };
+      const n = popped(t), ch = cout(p, c);
+      if (p.id !== 'exec' || n < 0) return { text: '', is: 'idle' };
+      const o = onijFor(n, p.kij);
+      return o < 0 ? { text: `drop psum[${ch},${n}]`, is: 'drop' } : { text: `o[${ch},${o}] += psum[${ch},${n}]`, is: 'work' };
+    },
+    tensors(p, t) {
+      const relu = p.id === 'relu', exec = p.id === 'exec', cur = exec ? t - 1 : -1, pop = exec ? popped(t) : -1;
+      const [ky, kx] = split(Math.min(p.kij, KIJ - 1), KER), to = relu ? Math.floor(Math.min(t, RELU - 1) / ONIJ) : p.to, q0 = relu ? t - to * ONIJ : 0;
+      const got = q => p.kij * T + p.ti + (pop >= nijFor(q, p.kij) ? 1 : 0), group = tiled ? `Cout ${span(to * N, N)}: ` : '';
+      return {
+        x: n => n === cur ? [DARK, '#fff'] : n < cur ? (isPad(n) ? [ZERO] : ['#ffe58a']) : isPad(n) ? ['#eceef2', '#8b93a0'] : [PAPER],
+        xSheet: ch => relu || Math.floor(ch / N) === p.ti ? ROW[ch] : PAPER,
+        xBox: relu ? null : [ky, kx, OUT],
+        xNote: relu ? 'every nij was read in every pass' : tiled ? `Cin ${span(p.ti * N, N)}, box = the 16 nij kept` : 'box = the 16 nij kept for this kij',
+        w: (c, r, k) => { const i = passOf(c, r, k); return i < p.i ? 'past' : i > p.i ? 'rest' : exec || t >= latch(r % N, c % N) ? 'now' : 'next'; },
+        wLive: (c, r) => !relu && Math.floor(c / N) === p.to && Math.floor(r / N) === p.ti,
+        wNote: relu ? 'all 576 weights have been used' : 'each colored rod fills one PE column',
+        o: q => relu ? (q < q0 ? [DONE] : [tint(SUM, .78), '#fff', q === q0])
+          : [got(q) ? tint(SUM, .06 + .72 * got(q) / PSUMS) : PAPER, got(q) > .6 * PSUMS ? '#fff' : null, pop >= 0 && onijFor(pop, p.kij) === q],
+        oSheet: ch => Math.floor(ch / N) === to ? COL[ch] : PAPER,
+        oNote: relu ? group + 'green = output is out' : `${group}${p.kij * T + p.ti} of ${PSUMS} psums added`
+      };
+    },
+    status(p, t) {
+      if (p.id === 'relu') return `<p><b>All ${PASSES} passes are done</b></p>` + (t < RELU
+        ? `<p>ReLU, cycle ${t + 1} of ${RELU}. The SFU reads o_nij ${t % ONIJ} of Cout ${span(Math.floor(t / ONIJ) * N, N)}, sets negative sums to 0 and sends them out.</p>`
+        : `<p>All 8 × 16 = 128 output values are out.</p>`);
+      const [ky, kx] = split(p.kij, KER), head = `<p><b>Pass ${p.i + 1} of ${PASSES}: kij = ${p.kij}${tiled ? `, to = ${p.to}, ti = ${p.ti}` : ` = (${ky}, ${kx})`}</b></p>`;
+      if (p.id === 'load') return head + `<p>Load, cycle ${t + 1} of ${LOAD}. Row r of L0 pops w[${span(cout(p, 0), N)}, ${tiled ? `${cin(p, 0)}+r` : 'r'}, ${p.kij}]. PE(r, c) latches r + 2c cycles after PE(0, 0). Faded weights have passed their PE.</p>`;
+      const n = t - 1, pop = popped(t);
+      let s = head + `<p>Execute, cycle ${t + 1} of ${EXEC}. ` + (n < 0 ? `The 36 inputs of every row wait in L0.` : n < NIJ
+        ? `Row 0 takes nij ${n}. PE(r, c) works on nij ${n} − r − c.` : `Row 0 of L0 is empty and the array is draining.`) + `</p>`;
+      if (pop >= 0) {
+        const [y, x] = split(pop, PAD), o = onijFor(pop, p.kij);
+        s += `<p>OFIFO pops nij ${pop} = (${y}, ${x}). (y − ky, x − kx) = (${y - ky}, ${x - kx}): <mark>${o < 0 ? 'drop' : `o_nij ${o}`}</mark></p>`;
+      }
+      return s;
+    },
+    progress(p, t) {
+      if (p.id === 'relu') return { on: ['out', 'relu'], v: { out: t >= RELU ? 'done' : tiled ? `to = ${Math.floor(t / ONIJ)}, o_nij = ${t % ONIJ}` : `o_nij = ${t}` } };
+      const v = { kij: `kij = ${p.kij}`, to: `to = ${p.to}`, ti: `ti = ${p.ti}` }, loops = ['kij', 'to', 'ti'];
+      if (p.id === 'load') return { on: [...loops, 'load'], v };
+      const n = t - 1, pop = popped(t), o = pop < 0 ? -1 : onijFor(pop, p.kij);
+      Object.assign(v, { nij: n < 0 ? '' : n < NIJ ? `nij = ${n}` : 'drain', add: pop < 0 ? '' : o < 0 ? 'drop' : `o_nij = ${o}` });
+      return { on: [...loops, 'nij', ...(n >= 0 && n < NIJ + 2 * N - 2 ? ['psum'] : []), ...(o >= 0 ? ['add'] : [])], v };
+    },
+    jump(key, g) {
+      const { p } = locate(flow, g), from = i => startOf(flow, q => q.i >= i);
+      if (key === 'kij') return from((p.kij + 1) * T * T);
+      if (key === 'to') return from((Math.floor(p.i / T) + 1) * T);
+      if (key === 'ti') return from(p.i + 1);
+      if (key === 'load') return p.id === 'load' ? g + 1 : from(p.i + 1);
+      if (key === 'out' || key === 'relu') return p.id === 'relu' ? g + 1 : from(PASSES);
+      return p.id === 'exec' ? g + 1 : startOf(flow, q => q.id === 'exec' && q.i >= p.i);
     }
-    if (id === 'relu') for (const c of range(N)) for (const q of [t, t - 1, t - 2]) if (q >= 0 && q < ONIJ)
-      put(`out${c}:${q}`, cx(c), q === t ? G.sfuY : q === t - 1 ? G.outY : G.outY + 9, `o[${c},${q}]`, COL[c], q === t - 2 ? 0 : 1);
-    return { l0, north: none() };
-  },
-  pe({ id, kij }, t, r, c) {
-    const w = k => `w[${c},${r},${k}]`;
-    if (id === 'load') {
-      const latch = r + 2 * c + 1;
-      return t >= latch ? { a: w(kij), is: t === latch ? 'on' : 'hold' } : kij ? { a: w(kij - 1), is: 'old' } : { a: '', is: 'empty' };
-    }
-    if (id === 'relu') return { a: w(KIJ - 1), is: 'old' };
-    const n = t - r - c - 1;
-    return n >= 0 && n < NIJ ? { a: w(kij), b: `× x[${r},${n}]`, is: 'on' } : { a: w(kij), is: 'hold' };
-  },
-  sfu({ id, kij }, t, c) {
-    if (id === 'relu') return t < ONIJ ? { text: `ReLU o[${c},${t}]`, is: 'work' } : { text: '', is: 'idle' };
-    const n = this.popped(t);
-    if (id !== 'exec' || n < 0 || n >= NIJ) return { text: '', is: 'idle' };
-    const o = onijFor(n, kij);
-    return o < 0 ? { text: `drop psum[${c},${n}]`, is: 'drop' } : { text: `o[${c},${o}] += psum[${c},${n}]`, is: 'work' };
-  },
-  tensors({ id, kij }, t) {
-    const [ky, kx] = split(Math.min(kij, KIJ - 1), KER), cur = id === 'exec' ? t - 1 : -1, pop = id === 'exec' ? this.popped(t) : -1;
-    return {
-      x: n => n === cur ? [DARK, '#fff'] : n < cur ? (isPad(n) ? [ZERO] : ['#ffe58a']) : isPad(n) ? ['#eceef2', '#8b93a0'] : [PAPER],
-      xSheet: ch => ROW[ch],
-      xBox: id === 'relu' ? null : [ky, kx, OUT],
-      xNote: id === 'relu' ? 'each nij was read in all 9 passes' : 'box = the 16 nij kept for this kij',
-      w: (r, c, k) => k < kij ? PAST : k > kij || (id === 'load' && t < r + 2 * c + 1) ? FUTURE : COL_DEEP[c],
-      o: q => {
-        if (id === 'relu') return q < t ? [DONE] : [tint(SUM, .78), '#fff', q === t];
-        const got = kij + (pop >= nijFor(q, Math.min(kij, KIJ - 1)) ? 1 : 0);
-        return [got ? tint(SUM, .06 + .08 * got) : PAPER, got > 5 ? '#fff' : null, id === 'exec' && pop >= 0 && pop < NIJ && onijFor(pop, kij) === q];
-      },
-      oNote: id === 'relu' ? 'green = output is out' : `${kij} of 9 passes added`
-    };
-  },
-  status({ id, kij }, t) {
-    if (id === 'relu') return `<p><b>All 9 passes are done</b></p>` + (t < ONIJ
-      ? `<p>ReLU, cycle ${t + 1} of ${ONIJ}. The SFU reads o[c, ${t}], sets negative sums to 0 and sends the 8 channels out.</p>`
-      : `<p>All 8 × 16 = 128 output values are out.</p>`);
-    const [ky, kx] = split(kij, KER), head = `<p><b>Pass ${kij + 1} of 9: kij = ${kij} = (${ky}, ${kx})</b></p>`;
-    if (id === 'load') return head + `<p>Load, cycle ${t + 1} of ${3 * N - 1}. Row r of L0 pops w[0…7, r, ${kij}]. PE(r, c) latches r + 2c cycles after PE(0, 0). Faded weights have passed their PE.</p>`;
-    const n = t - 1, len = NIJ + 2 * N + 1, pop = this.popped(t);
-    let s = head + `<p>Execute, cycle ${t + 1} of ${len}. ` + (n < 0 ? `The 36 inputs of every row wait in L0.` : n < NIJ
-      ? `Row 0 takes nij ${n}. PE(r, c) works on nij ${n} − r − c.` : `Row 0 of L0 is empty and the array is draining.`) + `</p>`;
-    if (pop >= 0) {
-      const [y, x] = split(pop, PAD), o = onijFor(pop, kij);
-      s += `<p>OFIFO pops nij ${pop} = (${y}, ${x}). (y − ky, x − kx) = (${y - ky}, ${x - kx}): <mark>${o < 0 ? 'drop' : `o_nij ${o}`}</mark></p>`;
-    }
-    return s;
-  },
-  progress({ id, kij }, t) {
-    const n = t - 1, pop = this.popped(t);
-    if (id === 'load') return { on: [0, 1], v: { 0: `kij = ${kij}` } };
-    if (id === 'relu') return { on: [5, 6], v: { 5: t < ONIJ ? `o_nij = ${t}` : 'done' } };
-    return { on: [0, 2, ...(n >= 0 && n < NIJ + 2 * N - 2 ? [3] : []), ...(pop >= 0 && onijFor(pop, kij) >= 0 ? [4] : [])],
-      v: { 0: `kij = ${kij}`, 2: n < 0 ? '' : n < NIJ ? `nij = ${n}` : 'drain', 4: pop < 0 ? '' : onijFor(pop, kij) < 0 ? 'drop' : `o_nij = ${onijFor(pop, kij)}` } };
-  },
-  jump(line, g) {
-    const { p, t } = locate(this, g);
-    if (line === 0) return startOf(this, q => q.kij > p.kij);
-    if (line === 1) return p.id === 'load' ? g + 1 : startOf(this, q => q.id === 'load' && q.kij > p.kij);
-    if (line >= 5) return p.id === 'relu' ? g + 1 : startOf(this, q => q.id === 'relu');
-    return p.id === 'exec' ? g + 1 : startOf(this, q => q.id === 'exec' && q.kij >= p.kij);
-  }
-};
-WS.g = WS.phases[1].start + 24;       // open on a cycle where the whole array is busy
+  };
+  flow.g = LOAD + (tiled ? 22 : 24);  // open on a cycle where the whole array is busy
+  return flow;
+}
 
 /* ================= Output stationary =================
    Order of the 72 terms: kij outside, Cin inside, as in the RTL testbench. */
-const term = s => split(s, N);        // step -> [kij, Cin]
-const OS = {
-  title: 'Output stationary dataflow',
-  top: 'w', heart: 'o += w · x', bottom: 'w',
-  rowTag: (r, p) => [p.id === 'exec' ? `r${r} · o_nij ${p.tile * N + r}` : `r${r}`, '#e4e0fb'],
-  legend: [
-    ['x[Cin, nij′]', 'input that o_nij needs at tap kij'],
-    ['', 'nij′ = 6(oy + ky) + (ox + kx) on the 6×6 map'],
-    ['w[Cout, Cin, kij]', 'weight, kij = 3·ky + kx in the 3×3 kernel'],
-    ['o[Cout, o_nij]', 'output, o_nij = 4·oy + ox on the 4×4 map'],
-    'PE(r, c) keeps o[c, 8·o_tile + r] for a whole pass: c = Cout.',
-    'x flows east and w flows south, one PE per cycle.',
-    'Each PE adds 9 kij × 8 Cin = 72 products into its own o.',
-    'Finished sums shift south. The SFU only applies ReLU.'
-  ],
-  lines: [
-    [0, 'for o_tile = 0:1'],
-    [1, 'for kij = 0:8'],
-    [2, 'for Cin = 0:7'],
-    [3, 'o[Cout, o_nij] += w[Cout, Cin, kij] · x[Cin, nij′]'],
-    [1, 'shift o south into OFIFO, row 7 first'],
-    [1, 'output = ReLU(o[Cout, o_nij])']
-  ],
-  proc: [
-    ['For each of the 2 o_tile', [
-      ['exec', [['Weight pop from IFIFO', '#cfe2ff'], ['Activation pop from L0', '#fff2a6'], ['Execution', '#ffdfa0']], `${TERMS + 2 * N - 1} cycles: ${TERMS} steps, then the array drains`],
-      ['shift', [['Psum push to OFIFO', PSUM]], '8 shifts south, row 7 first'],
-      ['pop', [['Psum pop from OFIFO', PSUM], ['ReLU in SFU', SFU], ['Output', '#c8f1cb']], '8 cycles, one row each']]]
-  ],
-  ...timeline([
-    ...range(ONIJ / N).flatMap(tile => [{ id: 'exec', tile, len: TERMS + 2 * N - 1 }, { id: 'shift', tile, len: N + 1 }, { id: 'pop', tile, len: N }]),
-    { id: 'done', tile: 1, len: 1 }]),
+const term = s => split(s, CH);       // step -> [kij, Cin]
+function outputStationary(N) {
+  const T = CH / N, tiled = T > 1, geo = geometry(N), TILES = ONIJ / N, PASSES = T * TILES;
+  const EXEC = TERMS + 2 * N - 1;
+  const pass = i => ({ i, to: Math.floor(i / TILES), tile: i % TILES });
+  const cout = (p, c) => p.to * N + c, first = p => p.tile * N;
+  const flow = {
+    N, geo, title: 'Output stationary dataflow', top: 'w', heart: 'o += w · x', bottom: 'w',
+    legend: [
+      ['x[Cin, nij′]', 'input that o_nij needs at tap kij'],
+      ['', 'nij′ = 6(oy + ky) + (ox + kx) on the 6×6 map'],
+      ['w[Cout, Cin, kij]', 'weight, kij = 3·ky + kx in the 3×3 kernel'],
+      ['o[Cout, o_nij]', 'output, o_nij = 4·oy + ox on the 4×4 map'],
+      `PE(r, c) keeps o[${tiled ? `${N}·to + ` : ''}c, ${N}·o_tile + r] for a whole pass.`,
+      tiled ? `8 Cout × 16 o_nij take ${T} × ${TILES} tiles, so ${PASSES} passes.` : 'x flows east and w flows south, one PE per cycle.',
+      'Each PE adds 9 kij × 8 Cin = 72 products into its own o.',
+      'Finished sums shift south. The SFU only applies ReLU.'
+    ],
+    lines: [
+      ...(tiled ? [['to', 0, `for to = 0:${T - 1}   (Cout tile)`]] : []),
+      ['tile', tiled ? 1 : 0, `for o_tile = 0:${TILES - 1}   (${N} o_nij each)`],
+      ['kij', tiled ? 2 : 1, 'for kij = 0:8'],
+      ['cin', tiled ? 3 : 2, 'for Cin = 0:7'],
+      ['mac', tiled ? 4 : 3, 'o[Cout, o_nij] += w[Cout, Cin, kij] · x[Cin, nij′]'],
+      ['shift', tiled ? 2 : 1, `shift o south into OFIFO, row ${N - 1} first`],
+      ['relu', tiled ? 2 : 1, 'output = ReLU(o[Cout, o_nij])']
+    ],
+    proc: [
+      [tiled ? `For each of the ${PASSES} passes (to, o_tile)` : `For each of the ${TILES} o_tile`, [
+        ['exec', [['Weight pop from IFIFO', '#cfe2ff'], ['Activation pop from L0', '#fff2a6'], ['Execution', '#ffdfa0']], `${EXEC} cycles: ${TERMS} steps, then the array drains`],
+        ['shift', [['Psum push to OFIFO', PSUM]], `${N} shifts south, row ${N - 1} first`],
+        ['pop', [['Psum pop from OFIFO', PSUM], ['ReLU in SFU', SFU], ['Output', '#c8f1cb']], `${N} cycles, one row each`]]]
+    ],
+    ...timeline([
+      ...range(PASSES).flatMap(i => [{ id: 'exec', ...pass(i), len: EXEC }, { id: 'shift', ...pass(i), len: N + 1 }, { id: 'pop', ...pass(i), len: N }]),
+      { id: 'done', ...pass(PASSES - 1), len: 1 }]),
 
-  tokens({ id, tile }, t, put) {
-    const l0 = none(), north = none(), o0 = tile * N;
-    const sum = (from, r, c, y, scale = 1, op = 1) => put(`o${from}:${r}:${c}`, cx(c), y, `o[${c},${from * N + r}]`, COL[c], op, scale);
-    if (id === 'exec') for (const i of range(N)) {
-      const cell = s => nijFor(o0 + i, term(s)[0]);
-      l0[i] = lane(put, { t, lag: i, count: TERMS, id: `x${tile}:${i}:`, text: s => `x[${term(s)[1]},${cell(s)}]`, fill: s => isPad(cell(s)) ? ZERO : ROW[term(s)[1]], ...fromWest(i) });
-      north[i] = lane(put, { t, lag: i, count: TERMS, id: `w${tile}:${i}:`, text: s => `w[${i},${term(s)[1]},${term(s)[0]}]`, fill: () => COL[i], ...fromNorth(i) });
-    }
-    for (const c of range(N)) {
-      if (id === 'shift') for (const r of range(N)) r + t < N ? sum(tile, r, c, cy(r + t)) : sum(tile, r, c, slotY(N - 1 - r), .84);
-      if (id === 'pop') for (const r of range(N)) {
-        const slot = N - 2 - r - t;
-        if (slot >= 0) sum(tile, r, c, slotY(slot), .84);
-        else if (slot >= -3) sum(tile, r, c, slot === -1 ? G.sfuY : slot === -2 ? G.outY : G.outY + 9, 1, slot === -3 ? 0 : 1);
+    rowTag: (r, p) => [p.id === 'exec' ? `r${r} · o_nij ${first(p) + r}` : `r${r}`, '#e4e0fb'],
+    colTag: (c, p) => [`c${c} · Cout ${cout(p, c)}`, COL[cout(p, c)]],
+    sumTag: () => '',
+
+    tokens(p, t, put) {
+      const l0 = [], north = [], prev = p.i ? pass(p.i - 1) : null;
+      const sum = (q, r, c, y, scale = 1, op = 1) => put(`o${q.i}:${r}:${c}`, geo.cx(c), y, `o[${cout(q, c)},${first(q) + r}]`, COL[cout(q, c)], op, scale);
+      if (p.id === 'exec') for (const i of range(N)) {
+        const cell = s => nijFor(first(p) + i, term(s)[0]);
+        l0[i] = lane(put, { N, t, lag: i, count: TERMS, id: `x${p.i}:${i}:`, text: s => `x[${term(s)[1]},${cell(s)}]`, fill: s => isPad(cell(s)) ? ZERO : ROW[term(s)[1]], ...fromWest(geo, i) });
+        north[i] = lane(put, { N, t, lag: i, count: TERMS, id: `w${p.i}:${i}:`, text: s => `w[${cout(p, i)},${term(s)[1]},${term(s)[0]}]`, fill: () => COL[cout(p, i)], ...fromNorth(geo, i) });
       }
-      if (id === 'done') sum(tile, 0, c, G.outY);
-      if (id === 'exec' && tile > 0 && t < 2) sum(tile - 1, 0, c, t ? G.outY + 9 : G.outY, 1, t ? 0 : 1);
+      for (const c of range(N)) {
+        if (p.id === 'shift') for (const r of range(N)) r + t < N ? sum(p, r, c, geo.cy(r + t)) : sum(p, r, c, geo.slotY(N - 1 - r), .84);
+        if (p.id === 'pop') for (const r of range(N)) {
+          const slot = N - 2 - r - t;
+          if (slot >= 0) sum(p, r, c, geo.slotY(slot), .84);
+          else if (slot >= -3) sum(p, r, c, slot === -1 ? geo.sfuY : slot === -2 ? geo.outY : geo.outY + 9, .84, slot === -3 ? 0 : 1);
+        }
+        if (p.id === 'done') sum(p, 0, c, geo.outY, .84);
+        if (p.id === 'exec' && prev && t < 2) sum(prev, 0, c, t ? geo.outY + 9 : geo.outY, .84, t ? 0 : 1);
+      }
+      return { l0, north };
+    },
+    pe(p, t, r, c) {
+      const o = i => ({ a: `o[${cout(p, c)},${first(p) + i}]`, ch: cout(p, c) });
+      if (p.id === 'exec') {
+        const s = t - r - c - 1, got = clamp(s + 1, 0, TERMS);
+        return { ...o(r), b: `${got} / ${TERMS}`, is: s >= 0 && s < TERMS ? 'on' : got ? 'full' : 'old' };
+      }
+      return p.id === 'shift' && r >= t ? { ...o(r - t), b: `${TERMS} / ${TERMS}`, is: 'full' } : { a: '', ch: cout(p, c), is: 'empty' };
+    },
+    sfu(p, t, c) {
+      return p.id === 'pop' ? { text: `ReLU o[${cout(p, c)},${first(p) + N - 1 - t}]`, is: 'work' } : { text: '', is: 'idle' };
+    },
+    tensors(p, t) {
+      const exec = p.id === 'exec', o0 = first(p), step = lag => { const s = t - lag - 1; return exec && s >= 0 && s < TERMS ? s : -1; };
+      const reads = new Map(range(N).reverse().filter(r => step(r) >= 0).map(r => [nijFor(o0 + r, term(step(r))[0]), r]));
+      const ch0 = step(0) < 0 ? -1 : term(step(0))[1], [oy, ox] = split(o0, OUT);
+      const sent = c => exec ? t - c - 1 : TERMS, left = p.id === 'done' ? 0 : p.id === 'pop' ? N - t : N;       // rows whose output is still inside
+      const group = tiled ? `Cout ${span(p.to * N, N)}: ` : '';
+      return {
+        x: n => reads.has(n) ? (reads.get(n) ? ['#8f97a5', '#fff'] : [DARK, '#fff']) : isPad(n) ? ['#eceef2', '#8b93a0'] : [PAPER],
+        xSheet: ch => ch === ch0 ? ROW[ch] : PAPER,
+        xBox: exec ? [oy, ox, KER] : null,
+        xNote: exec ? 'dark = row 0, box = its 3×3 window' : 'all 72 steps have been read',
+        w: (c, r, k) => {
+          const to = Math.floor(c / N), s = k * CH + r, now = sent(c % N);
+          if (to !== p.to) return to < p.to ? 'past' : 'rest';
+          return s < now ? 'past' : s === now ? 'now' : now >= 0 && k === term(now)[0] ? 'next' : 'rest';
+        },
+        wLive: c => Math.floor(c / N) === p.to,
+        wNote: exec ? 'colored = the weight each column pops' : 'all weights of this pass were sent',
+        o: q => {
+          if (q < o0 || (q < o0 + N && q >= o0 + left)) return [DONE];
+          if (q >= o0 + N) return [PAPER];
+          const got = exec ? clamp(t - (q - o0), 0, TERMS) / TERMS : 1;
+          return [tint(SUM, .06 + .72 * got), got > .6 ? '#fff' : null, p.id === 'pop' ? q === o0 + left - 1 : exec];
+        },
+        oSheet: ch => Math.floor(ch / N) === p.to ? COL[ch] : PAPER,
+        oNote: exec ? `${group}o_nij ${span(o0, N)} in the array` : p.id === 'shift' ? `${group}o_nij ${span(o0, N)} leave` : group + 'green = output is out'
+      };
+    },
+    status(p, t) {
+      const o0 = first(p), head = `<p><b>Pass ${p.i + 1} of ${PASSES}: ${tiled ? `Cout ${span(p.to * N, N)}, ` : ''}o_nij ${span(o0, N)}</b></p>`;
+      if (p.id === 'done') return `<p><b>All ${PASSES} passes are done</b></p><p>All 8 × 16 = 128 output values are out.</p>`;
+      if (p.id === 'shift') return head + `<p>Shift, cycle ${t + 1} of ${N + 1}. ` + (t ? `Every column moves one row south per cycle. ${t} of ${N} rows are in the OFIFO.` : `All sums are complete, ${TERMS} of ${TERMS}. Next they shift south, row ${N - 1} first.`) + `</p>`;
+      if (p.id === 'pop') return head + `<p>Pop, cycle ${t + 1} of ${N}. The ${N} channels of <mark>o_nij ${o0 + N - 1 - t}</mark> pass through ReLU and leave. There is no psum to add.</p>`;
+      const s = t - 1, lead = `<p>Execute, cycle ${t + 1} of ${EXEC}. `;
+      if (s < 0) return head + lead + `The 72 steps of every row wait in L0, and those of every column in IFIFO.</p>`;
+      if (s >= TERMS) return head + lead + `Row 0 of L0 is empty and the array is draining.</p>`;
+      const [k, ch] = term(s), [ky, kx] = split(k, KER);
+      return head + lead + `Row 0 is on step ${s + 1} of ${TERMS}: kij = ${k} = (${ky}, ${kx}), Cin = ${ch}.</p><p>PE(r, c) runs r + c cycles behind and adds x · w to its own o.</p>`;
+    },
+    progress(p, t) {
+      if (p.id === 'done') return { on: [], v: { [tiled ? 'to' : 'tile']: 'done' } };
+      const v = { to: `to = ${p.to}`, tile: `o_tile = ${p.tile}` };
+      if (p.id !== 'exec') return { on: ['to', 'tile', p.id === 'shift' ? 'shift' : 'relu'], v };
+      const s = t - 1, live = s >= 0 && s < TERMS, [k, ch] = term(clamp(s, 0, TERMS - 1));
+      Object.assign(v, { kij: live ? `kij = ${k}` : s < 0 ? '' : 'drain', cin: live ? `Cin = ${ch}` : '' });
+      return { on: ['to', 'tile', 'kij', 'cin', ...(s >= 0 ? ['mac'] : [])], v };
+    },
+    jump(key, g) {
+      const { p, t } = locate(flow, g), next = (id, i) => startOf(flow, q => q.id === id && q.i >= i);
+      if (key === 'to') return startOf(flow, q => q.to > p.to || q.id === 'done');
+      if (key === 'tile') return startOf(flow, q => q.i > p.i || q.id === 'done');
+      if (key === 'shift') return p.id === 'shift' ? g + 1 : next('shift', p.id === 'pop' ? p.i + 1 : p.i);
+      if (key === 'relu') return p.id === 'pop' ? g + 1 : next('pop', p.i);
+      if (p.id !== 'exec') return next('exec', p.i + 1);
+      return key === 'kij' ? p.start + Math.min(p.len, (Math.floor(Math.max(0, t - 1) / CH) + 1) * CH + 1) : g + 1;
     }
-    return { l0, north };
-  },
-  pe({ id, tile }, t, r, c) {
-    const o = i => `o[${c},${tile * N + i}]`;
-    if (id === 'exec') {
-      const s = t - r - c - 1, got = clamp(s + 1, 0, TERMS);
-      return { a: o(r), b: `${got} / ${TERMS}`, is: s >= 0 && s < TERMS ? 'on' : got ? 'full' : 'old' };
-    }
-    return id === 'shift' && r >= t ? { a: o(r - t), b: `${TERMS} / ${TERMS}`, is: 'full' } : { a: '', is: 'empty' };
-  },
-  sfu({ id, tile }, t, c) {
-    return id === 'pop' ? { text: `ReLU o[${c},${tile * N + N - 1 - t}]`, is: 'work' } : { text: '', is: 'idle' };
-  },
-  tensors({ id, tile }, t) {
-    const o0 = tile * N, step = lag => { const s = t - lag - 1; return id === 'exec' && s >= 0 && s < TERMS ? s : -1; };
-    const reads = new Map(range(N).reverse().filter(r => step(r) >= 0).map(r => [nijFor(o0 + r, term(step(r))[0]), r]));
-    const cin = step(0) < 0 ? -1 : term(step(0))[1], [oy, ox] = split(o0, OUT);
-    const sent = c => id === 'exec' ? t - c - 1 : TERMS, out = id === 'done' ? 0 : id === 'pop' ? N - t : N;
-    return {
-      x: n => reads.has(n) ? (reads.get(n) ? ['#8f97a5', '#fff'] : [DARK, '#fff']) : isPad(n) ? ['#eceef2', '#8b93a0'] : [PAPER],
-      xSheet: ch => ch === cin ? ROW[ch] : PAPER,
-      xBox: id === 'exec' ? [oy, ox, KER] : null,
-      xNote: id === 'exec' ? 'dark = row 0, box = its 3×3 window' : 'all 72 steps have been read',
-      w: (r, c, k) => { const s = k * N + r; return s < sent(c) ? PAST : s === sent(c) ? COL_DEEP[c] : FUTURE; },
-      o: q => {
-        if (q < o0 || (q < o0 + N && q >= o0 + out)) return [DONE];
-        if (q >= o0 + N) return [PAPER];
-        const got = id === 'exec' ? clamp(t - (q - o0), 0, TERMS) / TERMS : 1;
-        return [tint(SUM, .06 + .72 * got), got > .6 ? '#fff' : null, id === 'pop' ? q === o0 + out - 1 : id === 'exec'];
-      },
-      oNote: id === 'exec' ? `o_nij ${o0}–${o0 + N - 1} sit in the array` : id === 'shift' ? `o_nij ${o0}–${o0 + N - 1} are shifting out` : 'green = output is out'
-    };
-  },
-  status({ id, tile }, t) {
-    const o0 = tile * N, head = `<p><b>Pass ${tile + 1} of 2: o_nij ${o0}–${o0 + N - 1}</b></p>`;
-    if (id === 'done') return `<p><b>Both passes are done</b></p><p>All 8 × 16 = 128 output values are out.</p>`;
-    if (id === 'shift') return head + `<p>Shift, cycle ${t + 1} of ${N + 1}. ` + (t ? `Every column moves one row south per cycle. ${t} of 8 rows are in the OFIFO.` : `All sums are complete, ${TERMS} of ${TERMS}. Next they shift south, row 7 first.`) + `</p>`;
-    if (id === 'pop') return head + `<p>Pop, cycle ${t + 1} of ${N}. The 8 channels of <mark>o_nij ${o0 + N - 1 - t}</mark> pass through ReLU and leave. There is no psum to add.</p>`;
-    const s = t - 1, lead = `<p>Execute, cycle ${t + 1} of ${TERMS + 2 * N - 1}. `;
-    if (s < 0) return head + lead + `The 72 steps of every row wait in L0, and those of every column in IFIFO.</p>`;
-    if (s >= TERMS) return head + lead + `Row 0 of L0 is empty and the array is draining.</p>`;
-    const [k, ch] = term(s), [ky, kx] = split(k, KER);
-    return head + lead + `Row 0 is on step ${s + 1} of ${TERMS}: kij = ${k} = (${ky}, ${kx}), Cin = ${ch}.</p><p>PE(r, c) runs r + c cycles behind and adds x · w to its own o.</p>`;
-  },
-  progress({ id, tile }, t) {
-    const s = t - 1, v = { 0: `o_tile = ${tile}` };
-    if (id === 'exec') {
-      const live = s >= 0 && s < TERMS, [k, ch] = term(clamp(s, 0, TERMS - 1));
-      v[1] = live ? `kij = ${k}` : s < 0 ? '' : 'drain'; v[2] = live ? `Cin = ${ch}` : '';
-      return { on: [0, 1, 2, ...(s >= 0 ? [3] : [])], v };
-    }
-    return id === 'done' ? { on: [], v: { 0: 'done' } } : { on: [0, id === 'shift' ? 4 : 5], v };
-  },
-  jump(line, g) {
-    const { p, t } = locate(this, g), here = id => startOf(this, q => q.id === id && q.tile >= p.tile);
-    if (line === 0) return startOf(this, q => q.tile > p.tile || q.id === 'done');
-    if (line === 4) return p.id === 'shift' ? g + 1 : p.id === 'exec' ? here('shift') : startOf(this, q => q.id === 'shift' && q.tile > p.tile);
-    if (line === 5) return p.id === 'pop' ? g + 1 : here('pop');
-    if (p.id !== 'exec') return startOf(this, q => q.id === 'exec' && q.tile > p.tile);
-    return line === 1 ? p.start + Math.min(p.len, (Math.floor(Math.max(0, t - 1) / N) + 1) * N + 1) : g + 1;
-  }
-};
-OS.g = OS.phases[0].start + 40;       // the centre tap, where no row reads padding
+  };
+  flow.g = 40;                        // the centre tap, where no row reads padding
+  return flow;
+}
+
+const FLOWS = { ws: { 8: weightStationary(8), 4: weightStationary(4) }, os: { 8: outputStationary(8), 4: outputStationary(4) } };
 
 /* ================= Drawing ================= */
 const $ = id => document.getElementById(id);
@@ -496,70 +554,80 @@ function widthOf(text) {               // digits share one width, so the key can
   if (!widths.has(key)) { ruler.font = `500 14px ${getComputedStyle(document.documentElement).getPropertyValue('--label')}`; widths.set(key, Math.ceil(ruler.measureText(key).width)); }
   return widths.get(key);
 }
-function tag(parent, x, y, text, fill, anchor = 'mid') {
-  const w = widthOf(text) + 10, left = anchor === 'mid' ? x - w / 2 : x;
-  make('rect', { x: left, y: y - 10, width: w, height: 20, rx: 2, fill }, parent);
-  return say(parent, left + w / 2, y + 5, text, 'mid');
+/* a colored tag that is redrawn only when its text changes */
+function retag(node, x, y, [text, fill], centered, size) {
+  if (node.dataset.text === text) return;
+  node.dataset.text = text;
+  const w = widthOf(text) + 10, left = centered ? -w / 2 : 0;
+  node.setAttribute('transform', `translate(${x} ${y}) scale(${size})`);
+  node.replaceChildren();
+  make('rect', { x: left, y: -10, width: w, height: 20, rx: 2, fill }, node);
+  say(node, left + w / 2, 5, text, 'mid');
 }
 
-let flow = WS, view = null;            // `view` holds the nodes that change from cycle to cycle
+let kind = 'ws', size = 8, flow = FLOWS[kind][size];
+let view = null;                       // the nodes that change from cycle to cycle
 
 function build() {
   board.querySelectorAll('g.layer').forEach(n => n.remove());
+  board.setAttribute('class', `n${size}`);
   const layer = () => make('g', { class: 'layer' }, board);
-  const back = layer(), moving = layer(), peLayer = layer(), front = layer(), ws = flow === WS;
-  view = { moving, chips: new Map(), pe: [], sfu: [], l0: [], north: [], tags: [] };
+  const back = layer(), moving = layer(), peLayer = layer(), front = layer();
+  const { N, geo } = flow, { cx, cy } = geo, ws = kind === 'ws', group = () => make('g', {}, back), tagSize = N === 8 ? 1 : 1.2;
+  view = { moving, chips: new Map(), pe: [], sfu: [], l0: [], north: [], rows: [], cols: [], sums: [], tagSize };
 
   /* legend */
   say(back, 22, 36, flow.title, 'h');
-  say(back, 22, 57, '3×3 convolution, 8 channels in, 8 out. The 4×4 input is padded to 6×6.', 's');
+  say(back, 22, 57, 'features.27: 3×3 conv, 8 channels in, 8 out, 4×4 input padded to 6×6', 's');
   flow.legend.forEach((item, i) => {
     const y = 83 + i * 17.6 + (i > 3 ? 7 : 0);
-    if (Array.isArray(item)) { say(back, 22, y, item[0], 'k'); say(back, 140, y, item[1]); } else say(back, 22, y, item);
+    if (Array.isArray(item)) { say(back, 22, y, item[0], 'k'); say(back, 134, y, item[1]); } else say(back, 22, y, item);
   });
 
   buildTensors(back);
 
   /* loop nest */
-  say(back, 1070, 36, 'Loop nest (click a line to jump to its next iteration)', 's');
-  view.lines = flow.lines.map(([depth, text], i) => {
-    const y = 47 + i * 24.6, g = make('g', { 'data-line': i, role: 'button', tabindex: 0, 'aria-label': `${text}, jump to the next iteration` }, back);
-    make('rect', { x: 1062, y, width: 456, height: 22.6, rx: 3 }, g);
-    say(g, 1070 + depth * 17, y + 16);
-    g.lastChild.textContent = text;
-    return { g, value: say(g, 1511, y + 16, '', 'p end v') };
+  const pitch = Math.min(24.6, 177 / flow.lines.length), left = 1152, right = 1520;
+  say(back, left + 8, 36, 'Loop nest (click a line to jump to its next iteration)', 's');
+  view.lines = flow.lines.map(([key, depth, text], i) => {
+    const y = 47 + i * pitch, base = y + pitch / 2 + 3.7;
+    const g = make('g', { 'data-line': key, role: 'button', tabindex: 0, 'aria-label': `${text}, jump to the next iteration` }, back);
+    make('rect', { x: left, y, width: right - left, height: pitch - 2, rx: 3 }, g);
+    say(g, left + 8 + depth * 14, base, text.replace(/ {3}/g, '\u2003'));
+    return { key, g, value: say(g, right - 7, base, '', 'p end v') };
   });
 
   /* FIFOs, wires, headers */
+  const { l0 } = geo, peTop = cy(0) - geo.peH / 2, fifoX = c => cx(c) - geo.fifoW / 2;
   for (const r of range(N)) {
     const y = cy(r);
-    make('rect', { x: 112, y: y - 16, width: 152, height: 32, rx: 4, class: 'fifo' }, back);
-    wire(back, 265, y, cx(0) - G.peW / 2 - 1, y);
-    for (let c = 1; c < N; c++) wire(back, cx(c - 1) + G.peW / 2, y, cx(c) - G.peW / 2 - 1, y);
-    view.l0.push(say(back, 118, y + 4.5, '', 's'));
-    view.tags.push(make('g', {}, back));
-    if (ws) say(back, cx(N - 1) + 41, gapY(r) + 4.5, r ? `Σ Cin 0–${r}` : 'Σ Cin 0', 's');
+    make('rect', { x: l0.x, y: y - l0.h / 2, width: l0.w, height: l0.h, rx: 4, class: 'fifo' }, back);
+    wire(back, l0.x + l0.w + 1, y, cx(0) - geo.peW / 2 - 1, y);
+    for (let c = 1; c < N; c++) wire(back, cx(c - 1) + geo.peW / 2, y, cx(c) - geo.peW / 2 - 1, y);
+    view.l0.push(say(back, l0.x + 6, y + 4.5, '', 's m'));
+    view.rows.push(group());
+    view.sums.push(say(back, cx(N - 1) + (N === 8 ? 41 : 60), geo.gapY(r) + 4.5, '', 's m'));
   }
-  say(back, 112, cy(N - 1) + 31, 'L0, oldest on the right', 's'); say(back, 112, cy(N - 1) + 46, 'gray x = padding (0)', 's');
+  say(back, l0.x, cy(N - 1) + l0.h / 2 + 15, 'L0, oldest on the right', 's'); say(back, l0.x, cy(N - 1) + l0.h / 2 + 30, 'gray x = padding (0)', 's');
   for (const c of range(N)) {
     const x = cx(c);
-    tag(back, x, 247, `c${c} · Cout ${c}`, COL[c]);
-    if (ws) { say(back, x, 278, '0', 'mid s'); wire(back, x, 283, x, cy(0) - G.peH / 2 - 1); }
+    view.cols.push(group());
+    if (ws) { say(back, x, geo.topY + 19, '0', 'mid s m'); wire(back, x, geo.topY + 24, x, peTop - 1); }
     else {
-      make('rect', { x: x - 64, y: 258, width: 128, height: 37, rx: 4, class: 'fifo' }, back);
-      wire(back, x, 296, x, cy(0) - G.peH / 2 - 1);
+      make('rect', { x: fifoX(c), y: geo.topY, width: geo.fifoW, height: geo.top.h, rx: 4, class: 'fifo' }, back);
+      wire(back, x, geo.topY + geo.top.h + 1, x, peTop - 1);
     }
-    view.north.push(say(back, x + 60, 281, '', 's end'));
-    for (let r = 1; r < N; r++) wire(back, x, cy(r - 1) + G.peH / 2, x, cy(r) - G.peH / 2 - 1);
-    wire(back, x, cy(N - 1) + G.peH / 2, x, G.ofTop - 1);
-    make('rect', { x: x - 64, y: G.ofTop, width: 128, height: G.ofBot - G.ofTop, rx: 4, class: 'fifo' }, back);
-    wire(back, x, G.sfuY + 13, x, G.outY + 7);
+    view.north.push(say(back, x + geo.fifoW / 2 - 4, geo.topY + geo.top.h / 2 + 4.5, '', 's m end'));
+    for (let r = 1; r < N; r++) wire(back, x, cy(r - 1) + geo.peH / 2, x, cy(r) - geo.peH / 2 - 1);
+    wire(back, x, cy(N - 1) + geo.peH / 2, x, geo.ofTop - 1);
+    make('rect', { x: fifoX(c), y: geo.ofTop, width: geo.fifoW, height: geo.ofBot - geo.ofTop, rx: 4, class: 'fifo' }, back);
+    wire(back, x, geo.sfuY + 13, x, geo.outY + 7);
   }
-  const labelX = cx(0) - 71;
-  if (!ws) { say(back, labelX, 275, 'IFIFO, oldest', 's end'); say(back, labelX, 290, 'at the bottom', 's end'); }
-  say(back, labelX, G.ofTop + 16, 'OFIFO', 's end');
-  say(back, labelX, G.sfuY + 5, 'SFU', 's end');
-  say(back, labelX, G.outY + 5, 'output', 's end');
+  const labelX = cx(0) - geo.sfuW / 2 - 4;
+  if (!ws) { say(back, labelX, geo.topY + 16, 'IFIFO, oldest', 's end'); say(back, labelX, geo.topY + 31, 'at the bottom', 's end'); }
+  say(back, labelX, geo.ofTop + 16, 'OFIFO', 's end');
+  say(back, labelX, geo.sfuY + 5, 'SFU', 's end');
+  say(back, labelX, geo.outY + 5, 'output', 's end');
 
   /* one PE up close */
   const px = 142, py = 1004;
@@ -574,52 +642,62 @@ function build() {
   /* the array and the SFU are drawn above the moving labels, so data slides behind them */
   for (const r of range(N)) for (const c of range(N)) {
     const g = make('g', { class: 'pe' }, peLayer);
-    const box = make('rect', { x: cx(c) - G.peW / 2, y: cy(r) - G.peH / 2, width: G.peW, height: G.peH, rx: 5 }, g);
-    view.pe.push({ r, c, g, box, a: say(g, cx(c), cy(r), '', 'mid a'), b: say(g, cx(c), cy(r) + 15, '', 'mid b') });
+    const box = make('rect', { x: cx(c) - geo.peW / 2, y: cy(r) - geo.peH / 2, width: geo.peW, height: geo.peH, rx: 5 }, g);
+    view.pe.push({ r, c, g, box, a: say(g, cx(c), cy(r), '', 'mid a'), b: say(g, cx(c), cy(r) + geo.line[2], '', 'mid b') });
   }
   for (const c of range(N)) {
     const g = make('g', {}, front);
-    const box = make('rect', { x: cx(c) - 68, y: G.sfuY - 13, width: 136, height: 26, rx: 5 }, g);
-    view.sfu.push({ g, box, text: say(g, cx(c), G.sfuY + 5, '', 'mid') });
+    const box = make('rect', { x: cx(c) - geo.sfuW / 2, y: geo.sfuY - 13, width: geo.sfuW, height: 26, rx: 5 }, g);
+    view.sfu.push({ g, box, text: say(g, cx(c), geo.sfuY + 5, '', 'mid') });
   }
 
-  /* sidebar blocks */
+  /* sidebar */
   $('proc').innerHTML = flow.proc.map(([head, blocks]) => `<div class="group"><p>${head}</p>` + blocks.map(([id, rows, note]) =>
     `<div class="blk" data-id="${id}" tabindex="0" role="button">` + rows.map(([text, fill]) => `<div style="background:${fill}">${text}</div>`).join('') + `<small>${note}</small></div>`).join('') + '</div>').join('');
-  $('tabWS').setAttribute('aria-pressed', ws); $('tabOS').setAttribute('aria-pressed', !ws);
+  for (const [id, on] of [['ws', ws], ['os', !ws], ['n8', size === 8], ['n4', size === 4]]) $(id).setAttribute('aria-pressed', on);
   $('scrub').max = flow.total - 1;
   draw(flow.g);
 }
 
+/* x and o are stacks of 8 maps. w is 8 kernels, each a stack of 8 Cin × (3×3): the weights in use form a rod through
+   the stack, so the rod is drawn on top of the sheets, as if they were glass. */
 function buildTensors(back) {
-  const sheets = (x, y, size) => range(N - 1).map(i => N - 1 - i).map(ch => [ch, make('rect', { x: x + ch * 4.2, y: y - ch * 4.2, width: size, height: size, stroke: '#1c1e22', 'stroke-width': 1.1 }, back)]);
+  const sheets = (x, y, side, step) => range(CH).reverse().map(ch => [ch, make('rect', { x: x + ch * step, y: y - ch * step, width: side, height: side, stroke: '#1c1e22', 'stroke-width': 1.1 }, back)]);
   const map = (x, y, w, cell, name) => range(w * w).map(i => {
     const [row, col] = split(i, w), g = make('g', {}, back);
     const box = make('rect', { x: x + col * cell, y: y + row * cell, width: cell, height: cell, stroke: '#c3c8d1', 'stroke-width': .8 }, g);
     make('title', {}, g, `${name} ${i} = (${row}, ${col})`);
     return { box, text: say(g, x + (col + .5) * cell, y + (row + .5) * cell + 3.8, i, 'mid cell') };
   });
-  const frame = (x, y, size) => make('rect', { x, y, width: size, height: size, fill: 'none', stroke: '#1c1e22', 'stroke-width': 1.4 }, back);
-  const X = { x: 478, y: 78, cell: 18 }, O = { x: 880, y: 78, cell: 27 }, W = { x: 692, y: 54, pitch: 16.4, cell: 4.6 };
+  const frame = (x, y, side) => make('rect', { x, y, width: side, height: side, fill: 'none', stroke: '#1c1e22', 'stroke-width': 1.4 }, back);
+  const X = { x: 432, y: 78, cell: 18 }, O = { x: 962, y: 78, cell: 27 }, W = { x: 646, y: 69, dx: 69, dy: 77, cell: 9.2, step: 4.05 };
 
-  view.xSheets = sheets(X.x, X.y, 108); view.x = map(X.x, X.y, PAD, X.cell, 'nij'); frame(X.x, X.y, 108);
+  view.xSheets = sheets(X.x, X.y, 108, 4.2); view.x = map(X.x, X.y, PAD, X.cell, 'nij'); frame(X.x, X.y, 108);
   view.xBox = make('rect', { fill: 'none', stroke: '#5a3fc0', 'stroke-width': 2.8, rx: 1.5 }, back); view.X = X;
   say(back, X.x + 142, X.y - 20, 'Cin 7', 's');
   say(back, X.x - 2, 206, 'x[Cin, nij]  [8, 36]'); view.xNote = say(back, X.x - 2, 222, '', 's');
 
-  say(back, 646, 141, '×', 'op mid');
-  view.w = range(N).flatMap(r => range(N).flatMap(c => range(KIJ).map(k => {
-    const [ky, kx] = split(k, KER);
-    return { r, c, k, box: make('rect', { x: W.x + c * W.pitch + kx * W.cell, y: W.y + r * W.pitch + ky * W.cell, width: W.cell - .5, height: W.cell - .5 }, back) };
-  })));
-  frame(W.x - 2.5, W.y - 2.5, 8 * W.pitch + 2.4);
-  say(back, W.x - 2, W.y - 8, 'Cout 0', 's'); say(back, W.x + 7 * W.pitch + 7, W.y - 8, '7', 'mid s');
-  say(back, W.x - 8, W.y + 11, 'Cin 0', 'end s'); say(back, W.x - 8, W.y + 7 * W.pitch + 11, '7', 'end s');
-  say(back, W.x - 2, 206, 'w[Cout, Cin, kij]  [8, 8, 9]'); say(back, W.x - 2, 222, '3×3 cells = kij', 's');
+  say(back, 618, 141, '×', 'op mid');
+  view.w = range(CH).map(c => {
+    const [row, col] = split(c, 4), x = W.x + col * W.dx, y = W.y + row * W.dy, g = make('g', {}, back), side = W.cell * KER, cells = [];
+    make('title', {}, g, `kernel of Cout ${c}: 8 Cin × 3×3`);
+    const at = (r, k) => { const [ky, kx] = split(k, KER); return { x: x + r * W.step + kx * W.cell, y: y - r * W.step + ky * W.cell }; };
+    const layers = range(CH).reverse().map(r => {          // back to front: paper, nine cells, outline
+      const spot = { x: x + r * W.step, y: y - r * W.step, width: side, height: side };
+      make('rect', { ...spot, fill: PAPER }, g);
+      for (const k of range(KIJ)) cells.push({ r, k, is: '', box: make('rect', { ...at(r, k), width: W.cell, height: W.cell, stroke: '#c9ced7', 'stroke-width': .5, fill: 'none' }, g) });
+      return [r, make('rect', { ...spot, fill: 'none', 'stroke-width': .9 }, g)];
+    });
+    const rod = range(CH).reverse().map(r => ({ r, at, box: make('rect', { width: W.cell, height: W.cell, stroke: '#1c1e22' }, g) }));
+    make('rect', { x, y, width: side, height: side, fill: 'none', stroke: '#1c1e22', 'stroke-width': 1, opacity: .6 }, g);      // the front edge again, over the rod
+    say(back, x - 1, y + side + 12.5, `Cout ${c}`, 's');
+    return { c, g, layers, cells, rod };
+  });
+  say(back, W.x + 3 * W.dx + 60, W.y - 21, 'Cin 7', 's');
+  say(back, W.x - 2, 206, 'w[Cout, Cin, kij]  [8, 8, 9]'); view.wNote = say(back, W.x - 2, 222, '', 's');
 
-  say(back, 850, 141, '=', 'op mid');
-  view.oSheets = sheets(O.x, O.y, 108); view.o = map(O.x, O.y, OUT, O.cell, 'o_nij'); frame(O.x, O.y, 108);
-  view.oSheets.forEach(([ch, box]) => box.setAttribute('fill', COL[ch]));
+  say(back, 940, 141, '=', 'op mid');
+  view.oSheets = sheets(O.x, O.y, 108, 4.2); view.o = map(O.x, O.y, OUT, O.cell, 'o_nij'); frame(O.x, O.y, 108);
   view.oBox = make('rect', { fill: 'none', stroke: '#c22f24', 'stroke-width': 2.8 }, back); view.O = O;
   say(back, O.x + 142, O.y - 20, 'Cout 7', 's');
   say(back, O.x - 2, 206, 'o[Cout, o_nij]  [8, 16]'); view.oNote = say(back, O.x - 2, 222, '', 's');
@@ -627,8 +705,8 @@ function buildTensors(back) {
 
 /* ---- the labels that move ---- */
 function tokensAt(g) {
-  const { p, t } = locate(flow, g), all = new Map();
-  const waiting = flow.tokens(p, t, (id, x, y, text, fill, op = 1, scale = 1, dim = 0) => all.set(id, { x, y, text, fill, op, scale, dim }));
+  const { p, t } = locate(flow, g), all = new Map(), k = flow.geo.size;
+  const waiting = flow.tokens(p, t, (id, x, y, text, fill, op = 1, scale = 1, dim = 0) => all.set(id, { x, y, text, fill, op, scale: scale * k, dim }));
   return { all, waiting };
 }
 function chipFor(id, { text, fill }) {
@@ -654,14 +732,14 @@ function place(chip, a, b, f) {
 /* ---- everything that changes once per cycle ---- */
 function draw(g) {
   flow.g = g = clamp(g, 0, flow.total - 1);
-  const { p, t } = locate(flow, g), { all, waiting } = tokensAt(g);
+  const { geo } = flow, { p, t } = locate(flow, g), { all, waiting } = tokensAt(g);
   for (const [id, chip] of view.chips) if (!all.has(id) || !all.get(id).op) { chip.remove(); view.chips.delete(id); }
   for (const [id, spot] of all) if (spot.op) place(chipFor(id, spot), spot, spot, 0);
 
   for (const pe of view.pe) {
-    const s = flow.pe(p, t, pe.r, pe.c), fill = tint(COL[pe.c], { on: 1, full: 1, hold: .5, old: .12, empty: 0 }[s.is]);
-    pe.g.setAttribute('class', `pe ${s.is}`); pe.box.setAttribute('fill', fill);
-    pe.a.textContent = s.a; pe.a.setAttribute('y', cy(pe.r) + (s.b ? -2 : 5)); pe.b.textContent = s.b || '';
+    const s = flow.pe(p, t, pe.r, pe.c);
+    pe.g.setAttribute('class', `pe ${s.is}`); pe.box.setAttribute('fill', tint(COL[s.ch], { on: 1, full: 1, hold: .5, old: .12, empty: 0 }[s.is]));
+    pe.a.textContent = s.a; pe.a.setAttribute('y', geo.cy(pe.r) + geo.line[s.b ? 0 : 1]); pe.b.textContent = s.b || '';
   }
   view.sfu.forEach(({ g: node, box, text }, c) => {
     const s = flow.sfu(p, t, c);
@@ -669,17 +747,17 @@ function draw(g) {
   });
   view.l0.forEach((node, r) => { node.textContent = waiting.l0[r] ? `+${waiting.l0[r]}` : ''; });
   view.north.forEach((node, c) => { node.textContent = waiting.north[c] ? `+${waiting.north[c]}` : ''; });
-  view.tags.forEach((node, r) => {
-    const [text, fill] = flow.rowTag(r, p);
-    if (node.dataset.text !== text) { node.dataset.text = text; node.replaceChildren(); tag(node, 22, cy(r), text, fill, 'left'); }
-  });
+  view.rows.forEach((node, r) => retag(node, 22, geo.cy(r), flow.rowTag(r, p, t), false, view.tagSize));
+  view.cols.forEach((node, c) => retag(node, geo.cx(c), geo.headY, flow.colTag(c, p, t), true, view.tagSize));
+  view.sums.forEach((node, r) => { node.textContent = flow.sumTag(r, p, t); });
 
   const T = flow.tensors(p, t), show = (cells, colorOf) => cells.forEach(({ box, text }, i) => {
     const [fill, ink] = colorOf(i); box.setAttribute('fill', fill); text.style.fill = ink || '';
   });
   show(view.x, T.x); show(view.o, T.o);
   view.xSheets.forEach(([ch, box]) => box.setAttribute('fill', T.xSheet(ch)));
-  view.w.forEach(({ r, c, k, box }) => box.setAttribute('fill', T.w(r, c, k)));
+  view.oSheets.forEach(([ch, box]) => box.setAttribute('fill', T.oSheet(ch)));
+  drawKernels(T);
   const outline = (node, { x, y, cell }, at) => {
     node.style.display = at ? '' : 'none';
     if (at) for (const [k, v] of Object.entries({ x: x + at[1] * cell, y: y + at[0] * cell, width: (at[3] || at[2]) * cell, height: at[2] * cell })) node.setAttribute(k, v);
@@ -687,15 +765,35 @@ function draw(g) {
   outline(view.xBox, view.X, T.xBox);
   const marked = range(ONIJ).filter(q => T.o(q)[2]);
   outline(view.oBox, view.O, marked.length ? [split(marked[0], OUT)[0], split(marked[0], OUT)[1], marked.length > 1 ? marked.length / OUT : 1, marked.length > 1 ? OUT : 1] : null);
-  view.xNote.textContent = T.xNote; view.oNote.textContent = T.oNote;
+  view.xNote.textContent = T.xNote; view.wNote.textContent = T.wNote; view.oNote.textContent = T.oNote;
 
   const now = flow.progress(p, t), glue = html => html.replace(/\([^()<>]*\)|<mark>[^<]*/g, m => m.replace(/ /g, '\u00a0')).replace(/ ([−+]) /g, '\u00a0$1\u00a0');
-  view.lines.forEach(({ g: node, value }, i) => { node.classList.toggle('on', now.on.includes(i)); value.textContent = now.v[i] || ''; });
+  view.lines.forEach(({ key, g: node, value }) => { node.classList.toggle('on', now.on.includes(key)); value.textContent = now.v[key] || ''; });
   $('status').innerHTML = glue(flow.status(p, t));
   $('pos').textContent = `cycle ${g} / ${flow.total - 1}`;
   $('scrub').value = g;
   document.querySelectorAll('.blk').forEach(b => b.classList.toggle('on', b.dataset.id === p.id));
   document.querySelectorAll('#proc > .group').forEach(b => b.classList.toggle('on', !!b.querySelector('.on')));
+}
+function drawKernels(T) {
+  for (const { c, g, layers, cells, rod } of view.w) {
+    let live = false, tap = -1;
+    for (const [r, box] of layers) { const on = T.wLive(c, r); live = live || on; box.setAttribute('stroke', on ? '#1c1e22' : '#a7aebb'); }
+    for (const cell of cells) {
+      const is = T.w(c, cell.r, cell.k);
+      if (is === 'now' || is === 'next') tap = cell.k;
+      if (is !== cell.is) { cell.is = is; cell.box.setAttribute('fill', is === 'past' ? PAST : 'none'); }
+    }
+    g.setAttribute('opacity', live ? 1 : .55);
+    for (const seg of rod) {           // the rod sits at one kij and runs through all Cin
+      const is = tap < 0 ? 'rest' : T.w(c, seg.r, tap), shown = is === 'now' || is === 'next';
+      seg.box.style.display = shown ? '' : 'none';
+      if (!shown) continue;
+      const { x, y } = seg.at(seg.r, tap);
+      seg.box.setAttribute('x', x); seg.box.setAttribute('y', y); seg.box.setAttribute('fill', is === 'now' ? COL_DEEP[c] : tint(COL_DEEP[c], .16));
+      seg.box.setAttribute('stroke-width', is === 'now' ? .9 : .5);
+    }
+  }
 }
 
 /* ================= Playback ================= */
@@ -733,24 +831,26 @@ const icon = on => on ? '<svg viewBox="0 0 9 10" aria-hidden="true"><path d="M0 
 function setPlaying(on) { playing = on; $('play').innerHTML = icon(on); $('status').setAttribute('aria-live', on ? 'off' : 'polite'); }
 function pause() { setPlaying(false); finish(); }
 function goTo(g) { pause(); g === flow.g + 1 ? advance() : draw(g); }
-function choose(next) { pause(); flow = next; build(); }
+function choose(nextKind, nextSize) { pause(); kind = nextKind; size = nextSize; flow = FLOWS[kind][size]; build(); }
 
 $('play').onclick = () => { if (playing) return pause(); if (flow.g >= flow.total - 1) draw(0); setPlaying(true); run(); };
 $('next').onclick = () => { pause(); advance(); };
 $('prev').onclick = () => { pause(); draw(flow.g - 1); };
 $('speed').onclick = () => { speed = (speed + 1) % SPEEDS.length; $('speed').textContent = `Speed ${SPEEDS[speed]}×`; };
 $('scrub').oninput = e => { pause(); draw(+e.target.value); };
-$('tabWS').onclick = () => choose(WS);
-$('tabOS').onclick = () => choose(OS);
+$('ws').onclick = () => choose('ws', size);
+$('os').onclick = () => choose('os', size);
+$('n8').onclick = () => choose(kind, 8);
+$('n4').onclick = () => choose(kind, 4);
 const press = (root, selector, act) => {
   root.addEventListener('click', e => { const hit = e.target.closest(selector); if (hit) act(hit); });
   root.addEventListener('keydown', e => { const hit = e.target.closest(selector); if (hit && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(hit); } });
 };
-press(board, '[data-line]', hit => { pause(); goTo(flow.jump(+hit.dataset.line, flow.g)); });
-press($('proc'), '.blk', hit => {
+press(board, '[data-line]', hit => { pause(); goTo(flow.jump(hit.dataset.line, flow.g)); });
+press($('proc'), '.blk', hit => {      // the start of that block in this pass, or in the last pass that has one
   pause();
-  const { p } = locate(flow, flow.g), pass = q => q.kij ?? q.tile;
-  goTo(startOf(flow, q => q.id === hit.dataset.id && (pass(q) >= pass(p) || q === flow.phases.filter(x => x.id === hit.dataset.id).pop())));
+  const { p } = locate(flow, flow.g), same = flow.phases.filter(q => q.id === hit.dataset.id);
+  goTo((same.find(q => q.i >= p.i) || same[same.length - 1]).start);
 });
 document.addEventListener('keydown', e => {
   if (e.target.matches('input')) return;
