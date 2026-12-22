@@ -64,6 +64,41 @@ html[data-theme="dark"] .project-cycles li span {
   background: #8bc8c6;
 }
 
+.project-entry .project-links {
+  margin: 1.75rem 0 0;
+}
+
+.project-links .project-button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  color: #307677;
+  font-family: "Open Sans", Arial, sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.project-links .project-button:hover,
+.project-links .project-button:focus-visible {
+  border-color: #307677;
+  background: #307677;
+  color: #fff;
+}
+
+html[data-theme="dark"] .project-links .project-button {
+  color: #8bc8c6;
+}
+
+html[data-theme="dark"] .project-links .project-button:hover,
+html[data-theme="dark"] .project-links .project-button:focus-visible {
+  border-color: #8bc8c6;
+  background: #8bc8c6;
+  color: #1b1b19;
+}
+
 @media (max-width: 767px) {
   .project-benchmark {
     grid-template-columns: 1fr;

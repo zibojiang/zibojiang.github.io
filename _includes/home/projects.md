@@ -17,4 +17,6 @@
       </ul>
     </div>
   </figure>
+
+  <p class="project-links"><a class="project-button" href="{{ '/projects/systolic-array/' | relative_url }}">View the systolic array animation</a></p>
 </article>

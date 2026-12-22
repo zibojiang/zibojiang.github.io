@@ -11,6 +11,7 @@
 - **CV 文件**：[assets/files/Zibo-Jiang-CV.pdf](assets/files/Zibo-Jiang-CV.pdf)。用同名新 PDF 替换即可保持图标网址不变。
 - **风景轮播、首页标题与分享说明**：[index.md](index.md) 顶部的配置。
 - **News / Projects / Honors**：分别编辑 [_includes/home/news.md](_includes/home/news.md)、[projects.md](_includes/home/projects.md)、[honors.md](_includes/home/honors.md)。
+- **脉动阵列动画**：[projects/systolic-array/index.html](projects/systolic-array/index.html)。独立的静态页面，不套 Jekyll 模板；ECE 284 项目末尾的按钮链接到它。
 - **导航、邮箱、GitHub、网站配色**：[_config.yml](_config.yml)。
 - **博客文章、分组和左侧菜单**：在 [Pages CMS](https://app.pagescms.org/) 编辑，操作见 [中文写作指南](docs/blog-editor-guide.zh-CN.md)。
 

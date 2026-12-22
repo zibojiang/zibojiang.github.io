@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>8×8 Systolic Array Animation | Zibo Jiang</title>
+<meta name="description" content="A cycle-by-cycle animation of one VGG16 convolution (8×4×4 input, 3×3 kernels) on an 8×8 systolic array, in weight stationary and output stationary dataflow.">
+<meta name="author" content="Zibo Jiang">
+<meta property="og:type" content="website">
+<meta property="og:title" content="8×8 Systolic Array Animation">
+<meta property="og:description" content="One VGG16 convolution on an 8×8 systolic array, cycle by cycle, in weight stationary and output stationary dataflow.">
+<meta property="og:url" content="https://zibojiang.github.io/projects/systolic-array/">
+<link rel="canonical" href="https://zibojiang.github.io/projects/systolic-array/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231c1e22' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23dedbff' d='M2 2h3v3H2zM6.5 6.5h3v3h-3zM11 11h3v3h-3z'/%3E%3Cpath fill='%23ffc56e' d='M2 6.5h3v3H2zM2 11h3v3H2zM6.5 11h3v3h-3z'/%3E%3Cpath fill='%23cfe2ff' d='M6.5 2h3v3h-3zM11 2h3v3h-3zM11 6.5h3v3h-3z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+/* One light theme on purpose: the colors carry meaning (row = Cin, column = Cout, lavender = psum). */
+:root {
+  color-scheme: light;
+  --board: #f3f4f6;
+  --side: #e8ebf0;
+  --ink: #1c1e22;
+  --wire: #3f4753;
+  --muted: #5b6370;
+  --rule: #cdd2da;
+  --mark: #fff3a0;
+  --text: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --label: "IBM Plex Sans Condensed", "IBM Plex Sans", "Arial Narrow", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--board); color: var(--ink); font: 400 15px/1.4 var(--text); }
+.app { display: grid; grid-template-columns: 304px minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
+
+/* ---- sidebar ---- */
+.side {
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 8px 14px 8px max(14px, env(safe-area-inset-left, 0px));
+  background: var(--side); border-right: 1px solid var(--rule); scrollbar-width: thin;
+}
+.side > * { flex: none; }       /* the column scrolls when it is too tall, its items never shrink below their text */
+.side a { color: #24559c; text-underline-offset: 2px; }
+.side h1 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; text-wrap: balance; }
+.side h2 { margin: 4px 0 -3px; font-size: 14px; font-weight: 600; }
+.side h2 span { font-weight: 400; color: var(--muted); }
+.back { font-size: 14px; align-self: flex-start; }
+.bar { display: flex; flex-direction: column; gap: 7px; }
+.tabs, .ctl { display: grid; gap: 6px; }
+.tabs { grid-template-columns: 1fr 1fr; }
+.ctl { grid-template-columns: 1fr 1fr 1fr; }
+button {
+  font: 500 14px/1.3 var(--text); color: var(--ink); background: #fff;
+  border: 1.5px solid var(--ink); border-radius: 6px; padding: 5px 4px; cursor: pointer;
+}
+button:hover { background: #f6f7f9; }
+button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.ctl button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ctl svg { width: 9px; height: 10px; fill: currentColor; flex: none; }
+:is(button, input, a, .blk, [data-line]):focus-visible { outline: 3px solid #6b8fd6; outline-offset: 2px; }
+.where { display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.where button { padding: 1px 9px; font-size: 13px; border-width: 1px; border-color: #8b93a0; }
+input[type="range"] { width: 100%; margin: 0; accent-color: var(--wire); }
+.status {
+  margin: 0; min-height: 8.8em; padding: 7px 10px; background: #fff;
+  border: 1px solid var(--rule); border-radius: 6px; font-size: 14.5px; line-height: 1.42;
+}
+.status p { margin: 0 0 4px; }
+.status p:last-child { margin: 0; }
+.status b { font-weight: 600; background: var(--mark); padding: 0 4px; margin-left: -4px; }
+.status mark { background: var(--mark); color: inherit; padding: 0 3px; }
+#proc { display: flex; flex-direction: column; gap: 6px; }
+.group { display: flex; flex-direction: column; gap: 3px; }
+.group > p { margin: 0; padding: 1px 7px; border-left: 3px solid var(--ink); font-size: 14px; }
+.group.on > p { background: var(--mark); }
+.blk { cursor: pointer; opacity: .45; }
+.blk div { padding: 1px 6px; text-align: center; font-size: 13.5px; line-height: 1.2; border: 1px solid var(--ink); border-bottom-width: 0; }
+.blk div:first-child { border-radius: 5px 5px 0 0; }
+.blk div:last-of-type { border-bottom-width: 1px; border-radius: 0 0 5px 5px; }
+.blk div:first-child:last-of-type { border-radius: 5px; }
+.blk small { display: block; margin-top: 1px; text-align: right; font-size: 12.5px; color: var(--muted); }
+.blk:hover { opacity: .75; }
+.blk.on { opacity: 1; }
+.blk.on div { border-width: 2.5px 2.5px 0; }
+.blk.on div:last-of-type { border-bottom-width: 2.5px; }
+.note { margin: auto 0 0; padding-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+
+/* ---- board ---- */
+.main { min-width: 0; overflow-x: auto; padding: 6px max(10px, env(safe-area-inset-right, 0px)) 6px 12px; }
+#board { display: block; width: 100%; min-width: 880px; height: calc(100vh - 12px); height: calc(100dvh - 12px); min-height: 690px; }
+#board text { font-family: var(--label); font-size: 14px; font-weight: 500; fill: var(--ink); }
+#board .mid { text-anchor: middle; }
+#board .end { text-anchor: end; }
+#board .h { font-family: var(--text); font-size: 25px; font-weight: 600; }
+#board .p { font-size: 14.5px; font-weight: 400; }
+#board .k { font-size: 14.5px; font-weight: 600; }
+#board .s { font-size: 13px; font-weight: 400; fill: var(--muted); }
+#board .op { font-size: 26px; font-weight: 400; }
+#board .cell { font-size: 10.5px; font-weight: 500; }
+.wire { stroke: var(--wire); stroke-width: 2; fill: none; marker-end: url(#tip); }
+.fifo { fill: #fff; stroke: var(--wire); stroke-width: 1.3; stroke-dasharray: 5 4; }
+.pe rect { stroke: #8b93a0; stroke-width: 1.3; }
+:is(.pe.hold, .pe.full) rect { stroke: var(--ink); }
+.pe.on rect { stroke: var(--ink); stroke-width: 3.2; }
+#board .pe.old text { fill: #858d99; }
+#board .pe .b { font-size: 13px; }
+.sfu rect { stroke: #8b93a0; stroke-width: 1.3; }
+.sfu.work rect { stroke: var(--ink); stroke-width: 2.6; }
+#board .sfu text { font-size: 13.5px; }
+#board .sfu.drop text { fill: var(--muted); }
+[data-line] { cursor: pointer; }
+[data-line] rect { fill: transparent; }
+[data-line]:hover rect { fill: #e6e9ee; }
+[data-line].on rect { fill: var(--mark); }
+#board [data-line] .v { font-weight: 600; fill: #b0281e; }
+
+/* Beside the sidebar the labels would get too small here, so the controls move above the board and stay in reach. */
+@media (max-width: 1239px) {
+  .app { --edge: max(14px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 8px; padding: 10px var(--edge) 16px; background: var(--side); }
+  .side { display: contents; }
+  .side h2, #proc, .note { order: 2; }
+  .bar, .ctl { background: var(--side); }
+  .bar { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 280px 300px minmax(0, 1fr); align-items: center; gap: 7px 16px; margin-inline: calc(-1 * var(--edge)); padding: 7px var(--edge); }
+  .bar input { grid-column: 1 / -1; }
+  .status { min-height: 5.9em; }
+  .main { order: 1; margin-inline: calc(-1 * var(--edge)); padding: 6px 10px; background: var(--board); border-block: 1px solid var(--rule); }
+  #board { min-width: 960px; height: auto; min-height: 0; max-height: max(700px, calc(100vh - 92px)); }
+  #proc { flex-direction: row; align-items: flex-start; gap: 16px; }
+  .group { flex: 1 1 0; max-width: 420px; }
+  .note { margin-top: 4px; }
+}
+@media (max-width: 699px) {
+  .bar { display: contents; }
+  .ctl { position: sticky; top: 0; z-index: 1; margin-inline: calc(-1 * var(--edge)); padding: 6px var(--edge); }
+  .status { min-height: 8.8em; }
+  #board { min-width: 1000px; max-height: none; }
+  #proc { flex-direction: column; align-items: stretch; gap: 6px; }
+  .group { max-width: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <a class="back" href="../../#projects">Back to projects</a>
+    <h1>VGG16 features.27 on 8×8 PEs</h1>
+    <div class="bar">
+    <div class="tabs" role="group" aria-label="Dataflow">
+      <button id="tabWS" aria-pressed="true">Weight stationary</button>
+      <button id="tabOS" aria-pressed="false">Output stationary</button>
+    </div>
+    <div class="ctl">
+      <button id="prev" aria-label="Back one cycle"><svg viewBox="0 0 9 10" aria-hidden="true"><path d="M9 0v10L0 5z"/></svg>1 cycle</button>
+      <button id="play"></button>
+      <button id="next" aria-label="Forward one cycle">1 cycle<svg viewBox="0 0 9 10" aria-hidden="true"><path d="M0 0v10l9-5z"/></svg></button>
+    </div>
+    <div class="where"><span id="pos"></span><button id="speed" aria-label="Playback speed"></button></div>
+    <input type="range" id="scrub" min="0" step="1" aria-label="Cycle">
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <h2>Execution process <span>(click to jump)</span></h2>
+    <div id="proc"></div>
+    <p class="note">Cycles cover the array, FIFOs and SFU, not the SRAM reads that fill L0 and IFIFO. Style and index names follow <a href="https://echo-jiahui-cheng.github.io/ece284-systolic-array/">Echo Cheng’s ECE 284 animation</a>.</p>
+    <noscript>This animation needs JavaScript.</noscript>
+  </aside>
+  <main class="main">
+    <svg id="board" viewBox="0 0 1540 1100" preserveAspectRatio="xMidYMin meet" role="group" aria-label="8×8 systolic array, drawn one cycle at a time">
+      <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#3f4753"/></marker></defs>
+    </svg>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* ================= The layer and the array =================
+   features.27: 8 input channels, 8 kernels of 8×3×3, 4×4 input padded to 6×6, 4×4 output.
+   The array has 8×8 PEs, so all 8 Cin and all 8 Cout fit at once and no channel tiling is needed. */
+const N = 8;                          // PE rows and columns
+const PAD = 6, NIJ = PAD * PAD;       // padded input, nij = 6y + x
+const KER = 3, KIJ = KER * KER;       // kernel, kij = 3ky + kx
+const OUT = 4, ONIJ = OUT * OUT;      // output, o_nij = 4oy + ox
+const TERMS = KIJ * N;                // products in one output value
+
+const range = n => Array.from({ length: n }, (_, i) => i);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const split = (i, w) => [Math.floor(i / w), i % w];
+const isPad = n => { const [y, x] = split(n, PAD); return y < 1 || x < 1 || y > OUT || x > OUT; };
+/* the input pixel that output pixel o needs at tap k */
+const nijFor = (o, k) => { const [oy, ox] = split(o, OUT), [ky, kx] = split(k, KER); return (oy + ky) * PAD + ox + kx; };
+/* the output pixel that input pixel n feeds at tap k, or -1 outside the 4×4 map */
+const onijFor = (n, k) => {
+  const [y, x] = split(n, PAD), [ky, kx] = split(k, KER), oy = y - ky, ox = x - kx;
+  return oy >= 0 && ox >= 0 && oy < OUT && ox < OUT ? oy * OUT + ox : -1;
+};
+
+/* ================= Colors and geometry ================= */
+const ROW = ['#fff2a6', '#ffdfa0', '#ffc56e', '#ffa64d', '#ffbfa3', '#f79a80', '#eac7a4', '#dcb27e'];      // Cin
+const COL = ['#cfe2ff', '#c8f1cb', '#ffd6da', '#bfebe4', '#e2eab2', '#f0d2ef', '#cdd9e5', '#bfe4f4'];      // Cout
+const COL_DEEP = ['#5c8fe6', '#46a857', '#e8697a', '#2fa898', '#98a52c', '#b963b6', '#6e86a0', '#3a9fc9']; // the same hues for tiny cells
+const PSUM = '#dedbff', SFU = '#c8b5f3', ZERO = '#cdd1d9', PAPER = '#fff', DARK = '#2f3744', DONE = '#84cf8d', FUTURE = '#e3e6eb', PAST = '#aeb5c0';
+/* mix a color into white: share 1 is the color itself, 0 is white */
+const tint = (hex, share) => '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * share).toString(16).padStart(2, '0')).join('');
+const SUM = '#624cbe';                                                                                    // partial results on the output map
+
+const G = { peW: 76, peH: 43, dx: 148, dy: 73, x0: 384, y0: 344, l0: 232, ififo: 285, ofTop: 909, ofBot: 1035, sfuY: 1056, outY: 1086 };
+const cx = c => G.x0 + c * G.dx, cy = r => G.y0 + r * G.dy;
+const gapX = c => cx(c) - G.dx / 2;             // the input side of PE column c
+const gapY = r => cy(r) + G.dy / 2;             // just below PE row r
+const slotY = k => G.ofBot - 10 - k * 15;       // OFIFO entry k, 0 = oldest
+
+/* ================= Timelines ================= */
+function timeline(phases) {
+  let total = 0;
+  for (const p of phases) { p.start = total; total += p.len; }
+  return { phases, total };
+}
+function locate(flow, g) {
+  const p = flow.phases.findLast ? flow.phases.findLast(q => q.start <= g) : flow.phases.filter(q => q.start <= g).pop();
+  return { p, t: g - p.start };
+}
+const startOf = (flow, test) => { const p = flow.phases.find(test); return p ? p.start : flow.total - 1; };
+
+/* A FIFO lane feeds the 8 PEs of one row or column. Lane `lag` pops item i in cycle i + lag, so in cycle t
+   the item sits at the input of PE number t - lag - i - 1. A negative number means it still waits in the FIFO.
+   Returns how many items wait behind the two that are drawn. */
+function lane(put, { t, lag, count, id, text, fill, wait, hop, fade }) {
+  const head = Math.max(0, t - lag);
+  for (let i = Math.max(0, t - lag - 1 - N); i < Math.min(count, head + 3); i++) {
+    const at = t - lag - i - 1;
+    if (at < 0) put(id + i, ...wait(i - head), text(i), fill(i), i - head < 2 ? 1 : 0);
+    else put(id + i, ...hop(at), text(i), fill(i), at === N ? 0 : 1, 1, fade && fade(i, at) ? 1 : 0);
+  }
+  return Math.max(0, count - head - 2);
+}
+/* slot 2 is not drawn at rest, it only marks where the next waiting label fades in from */
+const fromWest = r => ({ wait: slot => [G.l0 - [0, 62, 80][slot], cy(r)], hop: at => [gapX(at), cy(r)] });
+const fromNorth = c => ({ wait: slot => [cx(c), G.ififo - [0, 17, 22][slot]], hop: at => [cx(c), gapY(at - 1)] });
+const none = () => range(N).map(() => 0);
+
+/* ================= Weight stationary ================= */
+const WS = {
+  title: 'Weight stationary dataflow',
+  top: 'psum', heart: 'w', bottom: 'psum + w · x',
+  rowTag: r => [`r${r} · Cin ${r}`, ROW[r]],
+  legend: [
+    ['x[Cin, nij]', 'input, nij = 6·y + x on the padded 6×6 map'],
+    ['w[Cout, Cin, kij]', 'weight, kij = 3·ky + kx in the 3×3 kernel'],
+    ['psum[Cout, nij]', 'sum over the 8 Cin for one kij'],
+    ['o[Cout, o_nij]', 'output, o_nij = 4·oy + ox on the 4×4 map'],
+    'PE(r, c) keeps w[c, r, kij] for a whole pass: r = Cin, c = Cout.',
+    'x flows east and psum flows south, one PE per cycle.',
+    'Row r starts one cycle after row r − 1, so each x meets its psum.',
+    'SFU: o[c, 4(y − ky) + (x − kx)] += psum[c, nij], or drop.'
+  ],
+  lines: [
+    [0, 'for kij = 0:8'],
+    [1, 'load w[Cout, Cin, kij] from L0 into the PEs'],
+    [1, 'for nij = 0:35'],
+    [2, 'psum[Cout, nij] = Σ w[Cout, Cin, kij] · x[Cin, nij]'],
+    [2, 'o[Cout, o_nij] += psum[Cout, nij]'],
+    [0, 'for o_nij = 0:15'],
+    [1, 'output = ReLU(o[Cout, o_nij])']
+  ],
+  proc: [
+    ['For each of the 9 kij', [
+      ['load', [['Weight pop from L0', '#cfe2ff'], ['Weight load to PE', '#cfe2ff']], `${3 * N - 1} cycles, moving as a wavefront`],
+      ['exec', [['Activation pop from L0', '#fff2a6'], ['Execution', '#ffdfa0'], ['Psum push to OFIFO', PSUM], ['Psum pop from OFIFO', PSUM], ['Accumulation in SFU', SFU]], `${NIJ + 2 * N + 1} cycles: ${NIJ} nij, then the array drains`]]],
+    ['After the last pass', [
+      ['relu', [['ReLU in SFU', SFU], ['Output', '#c8f1cb']], `${ONIJ} cycles, one o_nij each`]]]
+  ],
+  ...timeline([
+    ...range(KIJ).flatMap(kij => [{ id: 'load', kij, len: 3 * N - 1 }, { id: 'exec', kij, len: NIJ + 2 * N + 1 }]),
+    { id: 'relu', kij: KIJ, len: ONIJ + 1 }]),
+
+  /* psum vector nij = popped(t) leaves the OFIFO in cycle t of a pass: column 7 needs 2N cycles, plus one to write the FIFO */
+  popped: t => t - 2 * N - 1,
+
+  tokens({ id, kij }, t, put) {
+    const l0 = none();
+    if (id === 'load') for (const r of range(N))
+      l0[r] = lane(put, { t, lag: r, count: N, id: `w${kij}:${r}:`, text: j => `w[${j},${r},${kij}]`, fill: j => COL[j], fade: (j, at) => at > j, ...fromWest(r) });
+    if (id === 'exec') {
+      for (const r of range(N))
+        l0[r] = lane(put, { t, lag: r, count: NIJ, id: `x${kij}:${r}:`, text: n => `x[${r},${n}]`, fill: n => isPad(n) ? ZERO : ROW[r], ...fromWest(r) });
+      const first = Math.max(0, this.popped(t));
+      for (const c of range(N)) for (let n = first; n <= Math.min(NIJ - 1, t - c); n++) {
+        const row = t - n - c - 1, slot = n - Math.max(0, this.popped(t) + 1);
+        const [y, scale] = row < 0 ? [cy(0), 1] : row < N ? [gapY(row), 1] : slot < 0 ? [G.sfuY, .84] : [slotY(slot), .84];
+        put(`p${kij}:${c}:${n}`, cx(c), y, `psum[${c},${n}]`, PSUM, 1, scale);
+      }
+    }
+    if (id === 'relu') for (const c of range(N)) for (const q of [t, t - 1, t - 2]) if (q >= 0 && q < ONIJ)
+      put(`out${c}:${q}`, cx(c), q === t ? G.sfuY : q === t - 1 ? G.outY : G.outY + 9, `o[${c},${q}]`, COL[c], q === t - 2 ? 0 : 1);
+    return { l0, north: none() };
+  },
+  pe({ id, kij }, t, r, c) {
+    const w = k => `w[${c},${r},${k}]`;
+    if (id === 'load') {
+      const latch = r + 2 * c + 1;
+      return t >= latch ? { a: w(kij), is: t === latch ? 'on' : 'hold' } : kij ? { a: w(kij - 1), is: 'old' } : { a: '', is: 'empty' };
+    }
+    if (id === 'relu') return { a: w(KIJ - 1), is: 'old' };
+    const n = t - r - c - 1;
+    return n >= 0 && n < NIJ ? { a: w(kij), b: `× x[${r},${n}]`, is: 'on' } : { a: w(kij), is: 'hold' };
+  },
+  sfu({ id, kij }, t, c) {
+    if (id === 'relu') return t < ONIJ ? { text: `ReLU o[${c},${t}]`, is: 'work' } : { text: '', is: 'idle' };
+    const n = this.popped(t);
+    if (id !== 'exec' || n < 0 || n >= NIJ) return { text: '', is: 'idle' };
+    const o = onijFor(n, kij);
+    return o < 0 ? { text: `drop psum[${c},${n}]`, is: 'drop' } : { text: `o[${c},${o}] += psum[${c},${n}]`, is: 'work' };
+  },
+  tensors({ id, kij }, t) {
+    const [ky, kx] = split(Math.min(kij, KIJ - 1), KER), cur = id === 'exec' ? t - 1 : -1, pop = id === 'exec' ? this.popped(t) : -1;
+    return {
+      x: n => n === cur ? [DARK, '#fff'] : n < cur ? (isPad(n) ? [ZERO] : ['#ffe58a']) : isPad(n) ? ['#eceef2', '#8b93a0'] : [PAPER],
+      xSheet: ch => ROW[ch],
+      xBox: id === 'relu' ? null : [ky, kx, OUT],
+      xNote: id === 'relu' ? 'each nij was read in all 9 passes' : 'box = the 16 nij kept for this kij',
+      w: (r, c, k) => k < kij ? PAST : k > kij || (id === 'load' && t < r + 2 * c + 1) ? FUTURE : COL_DEEP[c],
+      o: q => {
+        if (id === 'relu') return q < t ? [DONE] : [tint(SUM, .78), '#fff', q === t];
+        const got = kij + (pop >= nijFor(q, Math.min(kij, KIJ - 1)) ? 1 : 0);
+        return [got ? tint(SUM, .06 + .08 * got) : PAPER, got > 5 ? '#fff' : null, id === 'exec' && pop >= 0 && pop < NIJ && onijFor(pop, kij) === q];
+      },
+      oNote: id === 'relu' ? 'green = output is out' : `${kij} of 9 passes added`
+    };
+  },
+  status({ id, kij }, t) {
+    if (id === 'relu') return `<p><b>All 9 passes are done</b></p>` + (t < ONIJ
+      ? `<p>ReLU, cycle ${t + 1} of ${ONIJ}. The SFU reads o[c, ${t}], sets negative sums to 0 and sends the 8 channels out.</p>`
+      : `<p>All 8 × 16 = 128 output values are out.</p>`);
+    const [ky, kx] = split(kij, KER), head = `<p><b>Pass ${kij + 1} of 9: kij = ${kij} = (${ky}, ${kx})</b></p>`;
+    if (id === 'load') return head + `<p>Load, cycle ${t + 1} of ${3 * N - 1}. Row r of L0 pops w[0…7, r, ${kij}]. PE(r, c) latches r + 2c cycles after PE(0, 0). Faded weights have passed their PE.</p>`;
+    const n = t - 1, len = NIJ + 2 * N + 1, pop = this.popped(t);
+    let s = head + `<p>Execute, cycle ${t + 1} of ${len}. ` + (n < 0 ? `The 36 inputs of every row wait in L0.` : n < NIJ
+      ? `Row 0 takes nij ${n}. PE(r, c) works on nij ${n} − r − c.` : `Row 0 of L0 is empty and the array is draining.`) + `</p>`;
+    if (pop >= 0) {
+      const [y, x] = split(pop, PAD), o = onijFor(pop, kij);
+      s += `<p>OFIFO pops nij ${pop} = (${y}, ${x}). (y − ky, x − kx) = (${y - ky}, ${x - kx}): <mark>${o < 0 ? 'drop' : `o_nij ${o}`}</mark></p>`;
+    }
+    return s;
+  },
+  progress({ id, kij }, t) {
+    const n = t - 1, pop = this.popped(t);
+    if (id === 'load') return { on: [0, 1], v: { 0: `kij = ${kij}` } };
+    if (id === 'relu') return { on: [5, 6], v: { 5: t < ONIJ ? `o_nij = ${t}` : 'done' } };
+    return { on: [0, 2, ...(n >= 0 && n < NIJ + 2 * N - 2 ? [3] : []), ...(pop >= 0 && onijFor(pop, kij) >= 0 ? [4] : [])],
+      v: { 0: `kij = ${kij}`, 2: n < 0 ? '' : n < NIJ ? `nij = ${n}` : 'drain', 4: pop < 0 ? '' : onijFor(pop, kij) < 0 ? 'drop' : `o_nij = ${onijFor(pop, kij)}` } };
+  },
+  jump(line, g) {
+    const { p, t } = locate(this, g);
+    if (line === 0) return startOf(this, q => q.kij > p.kij);
+    if (line === 1) return p.id === 'load' ? g + 1 : startOf(this, q => q.id === 'load' && q.kij > p.kij);
+    if (line >= 5) return p.id === 'relu' ? g + 1 : startOf(this, q => q.id === 'relu');
+    return p.id === 'exec' ? g + 1 : startOf(this, q => q.id === 'exec' && q.kij >= p.kij);
+  }
+};
+WS.g = WS.phases[1].start + 24;       // open on a cycle where the whole array is busy
+
+/* ================= Output stationary =================
+   Order of the 72 terms: kij outside, Cin inside, as in the RTL testbench. */
+const term = s => split(s, N);        // step -> [kij, Cin]
+const OS = {
+  title: 'Output stationary dataflow',
+  top: 'w', heart: 'o += w · x', bottom: 'w',
+  rowTag: (r, p) => [p.id === 'exec' ? `r${r} · o_nij ${p.tile * N + r}` : `r${r}`, '#e4e0fb'],
+  legend: [
+    ['x[Cin, nij′]', 'input that o_nij needs at tap kij'],
+    ['', 'nij′ = 6(oy + ky) + (ox + kx) on the 6×6 map'],
+    ['w[Cout, Cin, kij]', 'weight, kij = 3·ky + kx in the 3×3 kernel'],
+    ['o[Cout, o_nij]', 'output, o_nij = 4·oy + ox on the 4×4 map'],
+    'PE(r, c) keeps o[c, 8·o_tile + r] for a whole pass: c = Cout.',
+    'x flows east and w flows south, one PE per cycle.',
+    'Each PE adds 9 kij × 8 Cin = 72 products into its own o.',
+    'Finished sums shift south. The SFU only applies ReLU.'
+  ],
+  lines: [
+    [0, 'for o_tile = 0:1'],
+    [1, 'for kij = 0:8'],
+    [2, 'for Cin = 0:7'],
+    [3, 'o[Cout, o_nij] += w[Cout, Cin, kij] · x[Cin, nij′]'],
+    [1, 'shift o south into OFIFO, row 7 first'],
+    [1, 'output = ReLU(o[Cout, o_nij])']
+  ],
+  proc: [
+    ['For each of the 2 o_tile', [
+      ['exec', [['Weight pop from IFIFO', '#cfe2ff'], ['Activation pop from L0', '#fff2a6'], ['Execution', '#ffdfa0']], `${TERMS + 2 * N - 1} cycles: ${TERMS} steps, then the array drains`],
+      ['shift', [['Psum push to OFIFO', PSUM]], '8 shifts south, row 7 first'],
+      ['pop', [['Psum pop from OFIFO', PSUM], ['ReLU in SFU', SFU], ['Output', '#c8f1cb']], '8 cycles, one row each']]]
+  ],
+  ...timeline([
+    ...range(ONIJ / N).flatMap(tile => [{ id: 'exec', tile, len: TERMS + 2 * N - 1 }, { id: 'shift', tile, len: N + 1 }, { id: 'pop', tile, len: N }]),
+    { id: 'done', tile: 1, len: 1 }]),
+
+  tokens({ id, tile }, t, put) {
+    const l0 = none(), north = none(), o0 = tile * N;
+    const sum = (from, r, c, y, scale = 1, op = 1) => put(`o${from}:${r}:${c}`, cx(c), y, `o[${c},${from * N + r}]`, COL[c], op, scale);
+    if (id === 'exec') for (const i of range(N)) {
+      const cell = s => nijFor(o0 + i, term(s)[0]);
+      l0[i] = lane(put, { t, lag: i, count: TERMS, id: `x${tile}:${i}:`, text: s => `x[${term(s)[1]},${cell(s)}]`, fill: s => isPad(cell(s)) ? ZERO : ROW[term(s)[1]], ...fromWest(i) });
+      north[i] = lane(put, { t, lag: i, count: TERMS, id: `w${tile}:${i}:`, text: s => `w[${i},${term(s)[1]},${term(s)[0]}]`, fill: () => COL[i], ...fromNorth(i) });
+    }
+    for (const c of range(N)) {
+      if (id === 'shift') for (const r of range(N)) r + t < N ? sum(tile, r, c, cy(r + t)) : sum(tile, r, c, slotY(N - 1 - r), .84);
+      if (id === 'pop') for (const r of range(N)) {
+        const slot = N - 2 - r - t;
+        if (slot >= 0) sum(tile, r, c, slotY(slot), .84);
+        else if (slot >= -3) sum(tile, r, c, slot === -1 ? G.sfuY : slot === -2 ? G.outY : G.outY + 9, 1, slot === -3 ? 0 : 1);
+      }
+      if (id === 'done') sum(tile, 0, c, G.outY);
+      if (id === 'exec' && tile > 0 && t < 2) sum(tile - 1, 0, c, t ? G.outY + 9 : G.outY, 1, t ? 0 : 1);
+    }
+    return { l0, north };
+  },
+  pe({ id, tile }, t, r, c) {
+    const o = i => `o[${c},${tile * N + i}]`;
+    if (id === 'exec') {
+      const s = t - r - c - 1, got = clamp(s + 1, 0, TERMS);
+      return { a: o(r), b: `${got} / ${TERMS}`, is: s >= 0 && s < TERMS ? 'on' : got ? 'full' : 'old' };
+    }
+    return id === 'shift' && r >= t ? { a: o(r - t), b: `${TERMS} / ${TERMS}`, is: 'full' } : { a: '', is: 'empty' };
+  },
+  sfu({ id, tile }, t, c) {
+    return id === 'pop' ? { text: `ReLU o[${c},${tile * N + N - 1 - t}]`, is: 'work' } : { text: '', is: 'idle' };
+  },
+  tensors({ id, tile }, t) {
+    const o0 = tile * N, step = lag => { const s = t - lag - 1; return id === 'exec' && s >= 0 && s < TERMS ? s : -1; };
+    const reads = new Map(range(N).reverse().filter(r => step(r) >= 0).map(r => [nijFor(o0 + r, term(step(r))[0]), r]));
+    const cin = step(0) < 0 ? -1 : term(step(0))[1], [oy, ox] = split(o0, OUT);
+    const sent = c => id === 'exec' ? t - c - 1 : TERMS, out = id === 'done' ? 0 : id === 'pop' ? N - t : N;
+    return {
+      x: n => reads.has(n) ? (reads.get(n) ? ['#8f97a5', '#fff'] : [DARK, '#fff']) : isPad(n) ? ['#eceef2', '#8b93a0'] : [PAPER],
+      xSheet: ch => ch === cin ? ROW[ch] : PAPER,
+      xBox: id === 'exec' ? [oy, ox, KER] : null,
+      xNote: id === 'exec' ? 'dark = row 0, box = its 3×3 window' : 'all 72 steps have been read',
+      w: (r, c, k) => { const s = k * N + r; return s < sent(c) ? PAST : s === sent(c) ? COL_DEEP[c] : FUTURE; },
+      o: q => {
+        if (q < o0 || (q < o0 + N && q >= o0 + out)) return [DONE];
+        if (q >= o0 + N) return [PAPER];
+        const got = id === 'exec' ? clamp(t - (q - o0), 0, TERMS) / TERMS : 1;
+        return [tint(SUM, .06 + .72 * got), got > .6 ? '#fff' : null, id === 'pop' ? q === o0 + out - 1 : id === 'exec'];
+      },
+      oNote: id === 'exec' ? `o_nij ${o0}–${o0 + N - 1} sit in the array` : id === 'shift' ? `o_nij ${o0}–${o0 + N - 1} are shifting out` : 'green = output is out'
+    };
+  },
+  status({ id, tile }, t) {
+    const o0 = tile * N, head = `<p><b>Pass ${tile + 1} of 2: o_nij ${o0}–${o0 + N - 1}</b></p>`;
+    if (id === 'done') return `<p><b>Both passes are done</b></p><p>All 8 × 16 = 128 output values are out.</p>`;
+    if (id === 'shift') return head + `<p>Shift, cycle ${t + 1} of ${N + 1}. ` + (t ? `Every column moves one row south per cycle. ${t} of 8 rows are in the OFIFO.` : `All sums are complete, ${TERMS} of ${TERMS}. Next they shift south, row 7 first.`) + `</p>`;
+    if (id === 'pop') return head + `<p>Pop, cycle ${t + 1} of ${N}. The 8 channels of <mark>o_nij ${o0 + N - 1 - t}</mark> pass through ReLU and leave. There is no psum to add.</p>`;
+    const s = t - 1, lead = `<p>Execute, cycle ${t + 1} of ${TERMS + 2 * N - 1}. `;
+    if (s < 0) return head + lead + `The 72 steps of every row wait in L0, and those of every column in IFIFO.</p>`;
+    if (s >= TERMS) return head + lead + `Row 0 of L0 is empty and the array is draining.</p>`;
+    const [k, ch] = term(s), [ky, kx] = split(k, KER);
+    return head + lead + `Row 0 is on step ${s + 1} of ${TERMS}: kij = ${k} = (${ky}, ${kx}), Cin = ${ch}.</p><p>PE(r, c) runs r + c cycles behind and adds x · w to its own o.</p>`;
+  },
+  progress({ id, tile }, t) {
+    const s = t - 1, v = { 0: `o_tile = ${tile}` };
+    if (id === 'exec') {
+      const live = s >= 0 && s < TERMS, [k, ch] = term(clamp(s, 0, TERMS - 1));
+      v[1] = live ? `kij = ${k}` : s < 0 ? '' : 'drain'; v[2] = live ? `Cin = ${ch}` : '';
+      return { on: [0, 1, 2, ...(s >= 0 ? [3] : [])], v };
+    }
+    return id === 'done' ? { on: [], v: { 0: 'done' } } : { on: [0, id === 'shift' ? 4 : 5], v };
+  },
+  jump(line, g) {
+    const { p, t } = locate(this, g), here = id => startOf(this, q => q.id === id && q.tile >= p.tile);
+    if (line === 0) return startOf(this, q => q.tile > p.tile || q.id === 'done');
+    if (line === 4) return p.id === 'shift' ? g + 1 : p.id === 'exec' ? here('shift') : startOf(this, q => q.id === 'shift' && q.tile > p.tile);
+    if (line === 5) return p.id === 'pop' ? g + 1 : here('pop');
+    if (p.id !== 'exec') return startOf(this, q => q.id === 'exec' && q.tile > p.tile);
+    return line === 1 ? p.start + Math.min(p.len, (Math.floor(Math.max(0, t - 1) / N) + 1) * N + 1) : g + 1;
+  }
+};
+OS.g = OS.phases[0].start + 40;       // the centre tap, where no row reads padding
+
+/* ================= Drawing ================= */
+const $ = id => document.getElementById(id);
+const board = $('board');
+function make(tag, attrs, parent, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  if (text != null) node.textContent = text;
+  if (parent) parent.append(node);
+  return node;
+}
+const say = (parent, x, y, text, cls = 'p') => make('text', { x, y, class: cls }, parent, text);
+const wire = (parent, x1, y1, x2, y2) => make('path', { d: `M${x1} ${y1}L${x2} ${y2}`, class: 'wire' }, parent);
+
+const ruler = document.createElement('canvas').getContext('2d');
+let widths = new Map();
+function widthOf(text) {               // digits share one width, so the key can ignore their value
+  const key = text.replace(/\d/g, '0');
+  if (!widths.has(key)) { ruler.font = `500 14px ${getComputedStyle(document.documentElement).getPropertyValue('--label')}`; widths.set(key, Math.ceil(ruler.measureText(key).width)); }
+  return widths.get(key);
+}
+function tag(parent, x, y, text, fill, anchor = 'mid') {
+  const w = widthOf(text) + 10, left = anchor === 'mid' ? x - w / 2 : x;
+  make('rect', { x: left, y: y - 10, width: w, height: 20, rx: 2, fill }, parent);
+  return say(parent, left + w / 2, y + 5, text, 'mid');
+}
+
+let flow = WS, view = null;            // `view` holds the nodes that change from cycle to cycle
+
+function build() {
+  board.querySelectorAll('g.layer').forEach(n => n.remove());
+  const layer = () => make('g', { class: 'layer' }, board);
+  const back = layer(), moving = layer(), peLayer = layer(), front = layer(), ws = flow === WS;
+  view = { moving, chips: new Map(), pe: [], sfu: [], l0: [], north: [], tags: [] };
+
+  /* legend */
+  say(back, 22, 36, flow.title, 'h');
+  say(back, 22, 57, '3×3 convolution, 8 channels in, 8 out. The 4×4 input is padded to 6×6.', 's');
+  flow.legend.forEach((item, i) => {
+    const y = 83 + i * 17.6 + (i > 3 ? 7 : 0);
+    if (Array.isArray(item)) { say(back, 22, y, item[0], 'k'); say(back, 140, y, item[1]); } else say(back, 22, y, item);
+  });
+
+  buildTensors(back);
+
+  /* loop nest */
+  say(back, 1070, 36, 'Loop nest (click a line to jump to its next iteration)', 's');
+  view.lines = flow.lines.map(([depth, text], i) => {
+    const y = 47 + i * 24.6, g = make('g', { 'data-line': i, role: 'button', tabindex: 0, 'aria-label': `${text}, jump to the next iteration` }, back);
+    make('rect', { x: 1062, y, width: 456, height: 22.6, rx: 3 }, g);
+    say(g, 1070 + depth * 17, y + 16);
+    g.lastChild.textContent = text;
+    return { g, value: say(g, 1511, y + 16, '', 'p end v') };
+  });
+
+  /* FIFOs, wires, headers */
+  for (const r of range(N)) {
+    const y = cy(r);
+    make('rect', { x: 112, y: y - 16, width: 152, height: 32, rx: 4, class: 'fifo' }, back);
+    wire(back, 265, y, cx(0) - G.peW / 2 - 1, y);
+    for (let c = 1; c < N; c++) wire(back, cx(c - 1) + G.peW / 2, y, cx(c) - G.peW / 2 - 1, y);
+    view.l0.push(say(back, 118, y + 4.5, '', 's'));
+    view.tags.push(make('g', {}, back));
+    if (ws) say(back, cx(N - 1) + 41, gapY(r) + 4.5, r ? `Σ Cin 0–${r}` : 'Σ Cin 0', 's');
+  }
+  say(back, 112, cy(N - 1) + 31, 'L0, oldest on the right', 's'); say(back, 112, cy(N - 1) + 46, 'gray x = padding (0)', 's');
+  for (const c of range(N)) {
+    const x = cx(c);
+    tag(back, x, 247, `c${c} · Cout ${c}`, COL[c]);
+    if (ws) { say(back, x, 278, '0', 'mid s'); wire(back, x, 283, x, cy(0) - G.peH / 2 - 1); }
+    else {
+      make('rect', { x: x - 64, y: 258, width: 128, height: 37, rx: 4, class: 'fifo' }, back);
+      wire(back, x, 296, x, cy(0) - G.peH / 2 - 1);
+    }
+    view.north.push(say(back, x + 60, 281, '', 's end'));
+    for (let r = 1; r < N; r++) wire(back, x, cy(r - 1) + G.peH / 2, x, cy(r) - G.peH / 2 - 1);
+    wire(back, x, cy(N - 1) + G.peH / 2, x, G.ofTop - 1);
+    make('rect', { x: x - 64, y: G.ofTop, width: 128, height: G.ofBot - G.ofTop, rx: 4, class: 'fifo' }, back);
+    wire(back, x, G.sfuY + 13, x, G.outY + 7);
+  }
+  const labelX = cx(0) - 71;
+  if (!ws) { say(back, labelX, 275, 'IFIFO, oldest', 's end'); say(back, labelX, 290, 'at the bottom', 's end'); }
+  say(back, labelX, G.ofTop + 16, 'OFIFO', 's end');
+  say(back, labelX, G.sfuY + 5, 'SFU', 's end');
+  say(back, labelX, G.outY + 5, 'output', 's end');
+
+  /* one PE up close */
+  const px = 142, py = 1004;
+  say(back, 22, 938, 'One PE', 's');
+  make('rect', { x: px - 45, y: py - 27, width: 90, height: 54, rx: 5, fill: '#fff', stroke: '#1c1e22', 'stroke-width': 1.8 }, back);
+  say(back, px, py + 5, flow.heart, 'mid');
+  say(back, px, py - 58, flow.top, 'mid'); wire(back, px, py - 52, px, py - 28);
+  wire(back, px, py + 27, px, py + 52); say(back, px, py + 68, flow.bottom, 'mid');
+  say(back, px - 86, py + 5, 'x', 'mid'); wire(back, px - 78, py, px - 46, py);
+  wire(back, px + 45, py, px + 77, py); say(back, px + 86, py + 5, 'x', 'mid');
+
+  /* the array and the SFU are drawn above the moving labels, so data slides behind them */
+  for (const r of range(N)) for (const c of range(N)) {
+    const g = make('g', { class: 'pe' }, peLayer);
+    const box = make('rect', { x: cx(c) - G.peW / 2, y: cy(r) - G.peH / 2, width: G.peW, height: G.peH, rx: 5 }, g);
+    view.pe.push({ r, c, g, box, a: say(g, cx(c), cy(r), '', 'mid a'), b: say(g, cx(c), cy(r) + 15, '', 'mid b') });
+  }
+  for (const c of range(N)) {
+    const g = make('g', {}, front);
+    const box = make('rect', { x: cx(c) - 68, y: G.sfuY - 13, width: 136, height: 26, rx: 5 }, g);
+    view.sfu.push({ g, box, text: say(g, cx(c), G.sfuY + 5, '', 'mid') });
+  }
+
+  /* sidebar blocks */
+  $('proc').innerHTML = flow.proc.map(([head, blocks]) => `<div class="group"><p>${head}</p>` + blocks.map(([id, rows, note]) =>
+    `<div class="blk" data-id="${id}" tabindex="0" role="button">` + rows.map(([text, fill]) => `<div style="background:${fill}">${text}</div>`).join('') + `<small>${note}</small></div>`).join('') + '</div>').join('');
+  $('tabWS').setAttribute('aria-pressed', ws); $('tabOS').setAttribute('aria-pressed', !ws);
+  $('scrub').max = flow.total - 1;
+  draw(flow.g);
+}
+
+function buildTensors(back) {
+  const sheets = (x, y, size) => range(N - 1).map(i => N - 1 - i).map(ch => [ch, make('rect', { x: x + ch * 4.2, y: y - ch * 4.2, width: size, height: size, stroke: '#1c1e22', 'stroke-width': 1.1 }, back)]);
+  const map = (x, y, w, cell, name) => range(w * w).map(i => {
+    const [row, col] = split(i, w), g = make('g', {}, back);
+    const box = make('rect', { x: x + col * cell, y: y + row * cell, width: cell, height: cell, stroke: '#c3c8d1', 'stroke-width': .8 }, g);
+    make('title', {}, g, `${name} ${i} = (${row}, ${col})`);
+    return { box, text: say(g, x + (col + .5) * cell, y + (row + .5) * cell + 3.8, i, 'mid cell') };
+  });
+  const frame = (x, y, size) => make('rect', { x, y, width: size, height: size, fill: 'none', stroke: '#1c1e22', 'stroke-width': 1.4 }, back);
+  const X = { x: 478, y: 78, cell: 18 }, O = { x: 880, y: 78, cell: 27 }, W = { x: 692, y: 54, pitch: 16.4, cell: 4.6 };
+
+  view.xSheets = sheets(X.x, X.y, 108); view.x = map(X.x, X.y, PAD, X.cell, 'nij'); frame(X.x, X.y, 108);
+  view.xBox = make('rect', { fill: 'none', stroke: '#5a3fc0', 'stroke-width': 2.8, rx: 1.5 }, back); view.X = X;
+  say(back, X.x + 142, X.y - 20, 'Cin 7', 's');
+  say(back, X.x - 2, 206, 'x[Cin, nij]  [8, 36]'); view.xNote = say(back, X.x - 2, 222, '', 's');
+
+  say(back, 646, 141, '×', 'op mid');
+  view.w = range(N).flatMap(r => range(N).flatMap(c => range(KIJ).map(k => {
+    const [ky, kx] = split(k, KER);
+    return { r, c, k, box: make('rect', { x: W.x + c * W.pitch + kx * W.cell, y: W.y + r * W.pitch + ky * W.cell, width: W.cell - .5, height: W.cell - .5 }, back) };
+  })));
+  frame(W.x - 2.5, W.y - 2.5, 8 * W.pitch + 2.4);
+  say(back, W.x - 2, W.y - 8, 'Cout 0', 's'); say(back, W.x + 7 * W.pitch + 7, W.y - 8, '7', 'mid s');
+  say(back, W.x - 8, W.y + 11, 'Cin 0', 'end s'); say(back, W.x - 8, W.y + 7 * W.pitch + 11, '7', 'end s');
+  say(back, W.x - 2, 206, 'w[Cout, Cin, kij]  [8, 8, 9]'); say(back, W.x - 2, 222, '3×3 cells = kij', 's');
+
+  say(back, 850, 141, '=', 'op mid');
+  view.oSheets = sheets(O.x, O.y, 108); view.o = map(O.x, O.y, OUT, O.cell, 'o_nij'); frame(O.x, O.y, 108);
+  view.oSheets.forEach(([ch, box]) => box.setAttribute('fill', COL[ch]));
+  view.oBox = make('rect', { fill: 'none', stroke: '#c22f24', 'stroke-width': 2.8 }, back); view.O = O;
+  say(back, O.x + 142, O.y - 20, 'Cout 7', 's');
+  say(back, O.x - 2, 206, 'o[Cout, o_nij]  [8, 16]'); view.oNote = say(back, O.x - 2, 222, '', 's');
+}
+
+/* ---- the labels that move ---- */
+function tokensAt(g) {
+  const { p, t } = locate(flow, g), all = new Map();
+  const waiting = flow.tokens(p, t, (id, x, y, text, fill, op = 1, scale = 1, dim = 0) => all.set(id, { x, y, text, fill, op, scale, dim }));
+  return { all, waiting };
+}
+function chipFor(id, { text, fill }) {
+  let chip = view.chips.get(id);
+  if (!chip) {
+    const w = widthOf(text) + 9;
+    chip = make('g', {}, view.moving);
+    make('rect', { x: -w / 2, y: -9, width: w, height: 18, rx: 2, fill: '#f3f4f6' }, chip);
+    const face = make('g', {}, chip);     // the base stays opaque when the face is dimmed, so no wire shows through the text
+    make('rect', { x: -w / 2, y: -9, width: w, height: 18, rx: 2, fill }, face);
+    say(face, 0, 5, text, 'mid');
+    view.chips.set(id, chip);
+  }
+  return chip;
+}
+function place(chip, a, b, f) {
+  const mix = k => a[k] + (b[k] - a[k]) * f, op = mix('op');
+  chip.setAttribute('transform', `translate(${mix('x').toFixed(2)} ${mix('y').toFixed(2)}) scale(${mix('scale').toFixed(3)})`);
+  if (op < 1) chip.setAttribute('opacity', op.toFixed(2)); else chip.removeAttribute('opacity');
+  chip.lastChild.setAttribute('opacity', (1 - .62 * mix('dim')).toFixed(2));
+}
+
+/* ---- everything that changes once per cycle ---- */
+function draw(g) {
+  flow.g = g = clamp(g, 0, flow.total - 1);
+  const { p, t } = locate(flow, g), { all, waiting } = tokensAt(g);
+  for (const [id, chip] of view.chips) if (!all.has(id) || !all.get(id).op) { chip.remove(); view.chips.delete(id); }
+  for (const [id, spot] of all) if (spot.op) place(chipFor(id, spot), spot, spot, 0);
+
+  for (const pe of view.pe) {
+    const s = flow.pe(p, t, pe.r, pe.c), fill = tint(COL[pe.c], { on: 1, full: 1, hold: .5, old: .12, empty: 0 }[s.is]);
+    pe.g.setAttribute('class', `pe ${s.is}`); pe.box.setAttribute('fill', fill);
+    pe.a.textContent = s.a; pe.a.setAttribute('y', cy(pe.r) + (s.b ? -2 : 5)); pe.b.textContent = s.b || '';
+  }
+  view.sfu.forEach(({ g: node, box, text }, c) => {
+    const s = flow.sfu(p, t, c);
+    node.setAttribute('class', `sfu ${s.is}`); box.setAttribute('fill', s.is === 'work' ? SFU : '#efebfa'); text.textContent = s.text;
+  });
+  view.l0.forEach((node, r) => { node.textContent = waiting.l0[r] ? `+${waiting.l0[r]}` : ''; });
+  view.north.forEach((node, c) => { node.textContent = waiting.north[c] ? `+${waiting.north[c]}` : ''; });
+  view.tags.forEach((node, r) => {
+    const [text, fill] = flow.rowTag(r, p);
+    if (node.dataset.text !== text) { node.dataset.text = text; node.replaceChildren(); tag(node, 22, cy(r), text, fill, 'left'); }
+  });
+
+  const T = flow.tensors(p, t), show = (cells, colorOf) => cells.forEach(({ box, text }, i) => {
+    const [fill, ink] = colorOf(i); box.setAttribute('fill', fill); text.style.fill = ink || '';
+  });
+  show(view.x, T.x); show(view.o, T.o);
+  view.xSheets.forEach(([ch, box]) => box.setAttribute('fill', T.xSheet(ch)));
+  view.w.forEach(({ r, c, k, box }) => box.setAttribute('fill', T.w(r, c, k)));
+  const outline = (node, { x, y, cell }, at) => {
+    node.style.display = at ? '' : 'none';
+    if (at) for (const [k, v] of Object.entries({ x: x + at[1] * cell, y: y + at[0] * cell, width: (at[3] || at[2]) * cell, height: at[2] * cell })) node.setAttribute(k, v);
+  };
+  outline(view.xBox, view.X, T.xBox);
+  const marked = range(ONIJ).filter(q => T.o(q)[2]);
+  outline(view.oBox, view.O, marked.length ? [split(marked[0], OUT)[0], split(marked[0], OUT)[1], marked.length > 1 ? marked.length / OUT : 1, marked.length > 1 ? OUT : 1] : null);
+  view.xNote.textContent = T.xNote; view.oNote.textContent = T.oNote;
+
+  const now = flow.progress(p, t), glue = html => html.replace(/\([^()<>]*\)|<mark>[^<]*/g, m => m.replace(/ /g, '\u00a0')).replace(/ ([−+]) /g, '\u00a0$1\u00a0');
+  view.lines.forEach(({ g: node, value }, i) => { node.classList.toggle('on', now.on.includes(i)); value.textContent = now.v[i] || ''; });
+  $('status').innerHTML = glue(flow.status(p, t));
+  $('pos').textContent = `cycle ${g} / ${flow.total - 1}`;
+  $('scrub').value = g;
+  document.querySelectorAll('.blk').forEach(b => b.classList.toggle('on', b.dataset.id === p.id));
+  document.querySelectorAll('#proc > .group').forEach(b => b.classList.toggle('on', !!b.querySelector('.on')));
+}
+
+/* ================= Playback ================= */
+const SPEEDS = [1, 2, 4, 8], MOVE = 400, REST = 420;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const ease = f => f * f * (3 - 2 * f);
+let playing = false, speed = 0, step = null, timer = 0;
+
+/* Slide every label from its place in this cycle to its place in the next one, then redraw the rest. */
+function advance(then) {
+  finish();
+  const g = flow.g;
+  if (g >= flow.total - 1) return pause();
+  const a = tokensAt(g).all, b = tokensAt(g + 1).all, pairs = [];
+  for (const id of new Set([...a.keys(), ...b.keys()])) {
+    const from = a.get(id) || { ...b.get(id), op: 0 }, to = b.get(id) || { ...a.get(id), op: 0 };
+    if (from.op || to.op) pairs.push([chipFor(id, from), from, to]);
+  }
+  const length = still.matches ? 0 : MOVE / SPEEDS[speed], t0 = performance.now();
+  step = { end: g + 1, raf: 0, then };
+  const frame = now => {
+    const f = length ? clamp((now - t0) / length, 0, 1) : 1;
+    if (f < 1) { pairs.forEach(([chip, from, to]) => place(chip, from, to, ease(f))); step.raf = requestAnimationFrame(frame); return; }
+    step = null; draw(g + 1);
+    if (then) then();
+  };
+  frame(t0);
+}
+function finish() {                    // drop a move in progress at its end point
+  clearTimeout(timer);
+  if (step) { cancelAnimationFrame(step.raf); const end = step.end; step = null; draw(end); }
+}
+function run() { if (playing) advance(() => { timer = setTimeout(run, REST / SPEEDS[speed]); }); }
+const icon = on => on ? '<svg viewBox="0 0 9 10" aria-hidden="true"><path d="M0 0h3v10H0zM6 0h3v10H6z"/></svg>Pause' : '<svg viewBox="0 0 9 10" aria-hidden="true"><path d="M0 0v10l9-5z"/></svg>Play';
+function setPlaying(on) { playing = on; $('play').innerHTML = icon(on); $('status').setAttribute('aria-live', on ? 'off' : 'polite'); }
+function pause() { setPlaying(false); finish(); }
+function goTo(g) { pause(); g === flow.g + 1 ? advance() : draw(g); }
+function choose(next) { pause(); flow = next; build(); }
+
+$('play').onclick = () => { if (playing) return pause(); if (flow.g >= flow.total - 1) draw(0); setPlaying(true); run(); };
+$('next').onclick = () => { pause(); advance(); };
+$('prev').onclick = () => { pause(); draw(flow.g - 1); };
+$('speed').onclick = () => { speed = (speed + 1) % SPEEDS.length; $('speed').textContent = `Speed ${SPEEDS[speed]}×`; };
+$('scrub').oninput = e => { pause(); draw(+e.target.value); };
+$('tabWS').onclick = () => choose(WS);
+$('tabOS').onclick = () => choose(OS);
+const press = (root, selector, act) => {
+  root.addEventListener('click', e => { const hit = e.target.closest(selector); if (hit) act(hit); });
+  root.addEventListener('keydown', e => { const hit = e.target.closest(selector); if (hit && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(hit); } });
+};
+press(board, '[data-line]', hit => { pause(); goTo(flow.jump(+hit.dataset.line, flow.g)); });
+press($('proc'), '.blk', hit => {
+  pause();
+  const { p } = locate(flow, flow.g), pass = q => q.kij ?? q.tile;
+  goTo(startOf(flow, q => q.id === hit.dataset.id && (pass(q) >= pass(p) || q === flow.phases.filter(x => x.id === hit.dataset.id).pop())));
+});
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input')) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); $('next').click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); $('prev').click(); }
+  else if (e.key === ' ' && !e.target.closest('button, a, .blk, [data-line]')) { e.preventDefault(); $('play').click(); }
+});
+
+$('speed').textContent = 'Speed 1×';
+setPlaying(false);
+build();
+/* label widths are measured, so measure again once the web font is in */
+if (document.fonts) document.fonts.ready.then(() => { widths = new Map(); if (!playing) build(); });
+</script>
+</body>
+</html>
